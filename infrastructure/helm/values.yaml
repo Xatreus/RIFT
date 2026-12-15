@@ -1,0 +1,4 @@
+image: rift:0.2.0
+replicas: 2
+workers: 1
+secret: rift-runtime

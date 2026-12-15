@@ -1,0 +1,75 @@
+name: RIFT
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.15"
+      - run: uv sync --frozen --extra cluster
+      - run: |
+          .venv/bin/ruff format --check src tests benchmarks examples scripts
+          .venv/bin/ruff check src tests benchmarks examples scripts
+          .venv/bin/mypy src
+          .venv/bin/pytest -q
+      - run: docker compose --profile web --profile observability config -q
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - working-directory: apps/web
+        run: |
+          npm ci
+          npm run build
+          npx playwright install --with-deps chromium --only-shell
+      - run: |
+          .venv/bin/rift migrate
+          .venv/bin/rift serve &
+          cd apps/web
+          npm start &
+          curl --retry 20 --retry-connrefused -fsS http://127.0.0.1:8000/ready
+          curl --retry 20 --retry-connrefused -fsS http://127.0.0.1:3000 > /dev/null
+          npm test
+  cluster:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: pgvector/pgvector:0.8.1-pg17
+        env:
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+      redis:
+        image: redis:7.4-alpine
+        ports: ["6379:6379"]
+    env:
+      RIFT_DATABASE_URL: postgresql+asyncpg://postgres@localhost:5432/postgres
+      RIFT_REDIS_URL: redis://localhost:6379/0
+      RIFT_INLINE_WORKER: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.15"
+      - run: |
+          uv sync --extra cluster --frozen
+          .venv/bin/rift migrate
+          .venv/bin/pytest tests/cluster_smoke.py
+  production:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          version: "0.13.15"
+      - run: |
+          uv sync --extra cluster --frozen
+          .venv/bin/python scripts/production_env.py
+          docker compose -p rift-test --env-file .env.production -f docker-compose.yml -f compose.cluster.yml -f compose.production.yml --profile web up --build -d --wait --wait-timeout 180
+          .venv/bin/pytest tests/production_smoke.py -q
+      - if: always()
+        run: docker compose -p rift-test --env-file .env.production -f docker-compose.yml -f compose.cluster.yml -f compose.production.yml --profile web down --volumes

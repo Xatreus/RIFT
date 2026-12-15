@@ -1,0 +1,73 @@
+{
+  "dataset": "scifact",
+  "questions": 20,
+  "documents": 119,
+  "negative_limit": 100,
+  "k": 5,
+  "embedding": "hash-v1@main/384",
+  "reranker": "token-proximity",
+  "platform": "Windows-11-10.0.26340-SP0",
+  "python": "3.12.16",
+  "results": {
+    "bm25": {
+      "precision": 0.21,
+      "recall": 0.95,
+      "mrr": 0.87917,
+      "ndcg": 0.89252,
+      "ms": 8.658,
+      "p95_ms": 11.466
+    },
+    "dense": {
+      "precision": 0.16,
+      "recall": 0.725,
+      "mrr": 0.725,
+      "ndcg": 0.7122,
+      "ms": 28.52617,
+      "p95_ms": 33.1902
+    },
+    "hybrid": {
+      "precision": 0.18,
+      "recall": 0.825,
+      "mrr": 0.8125,
+      "ndcg": 0.80219,
+      "ms": 31.71184,
+      "p95_ms": 35.3787
+    },
+    "naive": {
+      "ms": 2.45199,
+      "input_units": 1459.15,
+      "source_recall": 0.525,
+      "p95_ms": 2.7659
+    },
+    "optimized": {
+      "ms": 5.81754,
+      "input_units": 1788.65,
+      "source_recall": 0.6,
+      "p95_ms": 7.4584
+    },
+    "rerank": {
+      "precision": 0.2,
+      "recall": 0.925,
+      "mrr": 0.86,
+      "ndcg": 0.86309,
+      "ms": 37.80076,
+      "p95_ms": 52.4738
+    },
+    "adaptive": {
+      "precision": 0.19,
+      "recall": 0.875,
+      "mrr": 0.85,
+      "ndcg": 0.84375,
+      "ms": 50.31973,
+      "p95_ms": 71.4186
+    },
+    "graph": {
+      "precision": 0.19,
+      "recall": 0.85,
+      "mrr": 0.75167,
+      "ndcg": 0.77188,
+      "ms": 91.59397,
+      "p95_ms": 124.1891
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "uid": "rift",
+  "title": "RIFT",
+  "schemaVersion": 39,
+  "refresh": "15s",
+  "panels": [
+    {
+      "title": "Requests per second",
+      "id": 1,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rift"
+      },
+      "targets": [
+        {
+          "expr": "sum by (route) (rate(rift_request_seconds_count[5m]))",
+          "refId": "A",
+          "legendFormat": "{{route}}"
+        }
+      ],
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "title": "P95 latency in seconds",
+      "id": 2,
+      "type": "timeseries",
+      "datasource": {
+        "type": "prometheus",
+        "uid": "rift"
+      },
+      "targets": [
+        {
+          "expr": "histogram_quantile(0.95,sum by(le,route)(rate(rift_request_seconds_bucket[5m])))",
+          "refId": "A",
+          "legendFormat": "{{route}}"
+        }
+      ],
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 0
+      }
+    }
+  ]
+}

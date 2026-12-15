@@ -1,0 +1,10 @@
+{"query":"Who maintains the index?","generate":false}
+{"query":"Where is the cache?","generate":false}
+{"query":"What port serves inference?","generate":false}
+{"query":"Which service owns the shared gateway?","generate":false}
+{"query":"What is the coverage?","generate":false}
+{"query":"Explain the data flow","generate":true}
+{"query":"Compare search and ranking","generate":true}
+{"query":"Summarize our operating costs","generate":true}
+{"query":"Design a deployment with limited resources","generate":true}
+{"query":"Discuss the memory limits and latency","generate":true}

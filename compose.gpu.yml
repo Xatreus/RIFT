@@ -1,0 +1,13 @@
+services:
+  api:
+    build:
+      context: .
+      args: {EXTRAS: "--extra neural"}
+    gpus: all
+    environment:
+      RIFT_DEVICE: cuda
+      RIFT_EMBEDDING: sentence-transformers/all-MiniLM-L6-v2
+      RIFT_EMBEDDING_REVISION: 1110a243fdf4706b3f48f1d95db1a4f5529b4d41
+      RIFT_CROSS_ENCODER: cross-encoder/ms-marco-MiniLM-L-6-v2
+      RIFT_CROSS_REVISION: 233902d25c440f23af6f7d6e94d2946bac0bee0a
+      HF_HOME: /data/huggingface

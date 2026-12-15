@@ -1,0 +1,14 @@
+.git
+secrets/
+*.pem
+*.key
+.venv
+.env*
+*.db*
+**/node_modules
+**/.next
+**/__pycache__
+.*_cache
+data
+**/.terraform
+**/*.tfvars

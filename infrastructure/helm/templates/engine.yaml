@@ -1,0 +1,63 @@
+{{- range $role := list "api" "worker" }}
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $.Release.Name }}-{{ $role }}
+spec:
+  replicas: {{ if eq $role "api" }}{{ $.Values.replicas }}{{ else }}{{ $.Values.workers }}{{ end }}
+  selector:
+    matchLabels: {app: {{ $.Release.Name }}, role: {{ $role }}}
+  template:
+    metadata:
+      labels: {app: {{ $.Release.Name }}, role: {{ $role }}}
+    spec:
+      automountServiceAccountToken: false
+      terminationGracePeriodSeconds: 60
+      containers:
+        - name: {{ $role }}
+          image: {{ $.Values.image | quote }}
+          envFrom:
+            - secretRef: {name: {{ $.Values.secret }}}
+          env:
+            - {name: RIFT_INLINE_WORKER, value: "false"}
+            - {name: RIFT_PRODUCTION, value: "true"}
+          resources:
+            requests: {cpu: 200m, memory: 256Mi}
+            limits: {memory: 2Gi}
+          securityContext:
+            allowPrivilegeEscalation: false
+            runAsNonRoot: true
+            runAsUser: 10001
+            capabilities: {drop: ["ALL"]}
+          {{- if eq $role "api" }}
+          command: ["rift","serve","--host","0.0.0.0"]
+          ports: [{containerPort: 8000}]
+          startupProbe:
+            httpGet: {path: /health, port: 8000}
+            failureThreshold: 30
+            periodSeconds: 5
+          readinessProbe:
+            timeoutSeconds: 5
+            httpGet: {path: /ready, port: 8000}
+          livenessProbe:
+            httpGet: {path: /health, port: 8000}
+            initialDelaySeconds: 15
+          {{- else }}
+          command: ["rift","worker"]
+          readinessProbe:
+            exec:
+              command: ["rift","worker-health"]
+            timeoutSeconds: 10
+            periodSeconds: 15
+            initialDelaySeconds: 10
+          {{- end }}
+{{- end }}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}
+spec:
+  selector: {app: {{ .Release.Name }}, role: api}
+  ports: [{port: 8000, targetPort: 8000}]

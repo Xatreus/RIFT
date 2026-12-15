@@ -1,0 +1,246 @@
+@import "tailwindcss";
+:root {
+  color: #18223b;
+  background: #f6f8fc;
+  font-family: Inter, "Segoe UI", Arial, sans-serif;
+  --line: #e0e5ef;
+  --brand: #5146e5;
+}
+button,
+select {
+  cursor: pointer;
+}
+input,
+select,
+textarea {
+  font: inherit;
+  font-size: 14px;
+  padding: 9px 12px;
+  border: 1px solid #dce2ee;
+  background: white;
+  border-radius: 8px;
+  min-width: 0;
+}
+input[aria-label="Query"] {
+  padding-left: 40px;
+}
+input:focus,
+select:focus,
+textarea:focus {
+  outline: 2px solid #aaa2ff;
+  outline-offset: 1px;
+}
+input::placeholder,
+textarea::placeholder {
+  color: #748099;
+}
+h1 {
+  font-size: 29px;
+  letter-spacing: -1px;
+  font-weight: 650;
+}
+h2 {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.3px;
+}
+h3 {
+  font-size: 14px;
+  font-weight: 600;
+}
+p {
+  font-size: 14px;
+  color: #5b6981;
+  line-height: 1.6;
+}
+small,
+.caption {
+  font:
+    600 11px/1.6 ui-monospace,
+    Consolas,
+    monospace;
+  letter-spacing: 1.1px;
+  text-transform: uppercase;
+  color: #687790;
+}
+code {
+  font-size: 12px;
+  color: #596580;
+}
+nav button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 66px;
+  border-bottom: 3px solid transparent;
+  padding: 3px 12px 0;
+  color: #56647f;
+  font-size: 14px;
+  font-weight: 500;
+}
+nav button.active {
+  border-color: var(--brand);
+  color: var(--brand);
+  font-weight: 600;
+}
+nav button:hover {
+  background: #f6f7ff;
+}
+.panel {
+  background: white;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  box-shadow: 0 2px 4px #19234f04;
+  overflow: hidden;
+}
+.line {
+  border-bottom: 1px solid var(--line);
+}
+.bar {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.wrap {
+  width: min(1510px, 94vw);
+  margin: auto;
+}
+.layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 330px;
+  align-items: start;
+  gap: 18px;
+}
+.graph {
+  height: clamp(510px, 65vh, 850px);
+  background: linear-gradient(155deg, #fbfcff, #f8faff);
+  position: relative;
+}
+.inspector {
+  max-height: calc(clamp(510px, 65vh, 850px) + 73px);
+  overflow: auto;
+}
+.chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  border: 1px solid #e4e7f5;
+  background: #f6f7fd;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 4px 9px;
+  color: #46597c;
+}
+.tag {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 10px;
+  width: 37px;
+  height: 37px;
+  flex-shrink: 0;
+}
+.entity {
+  padding: 10px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 15px;
+  background: white;
+  color: #1b2945;
+  box-shadow: 0 4px 12px #1f275a10;
+  font-weight: 600;
+  font-size: 15px;
+  border: 1.5px solid #cdd6e9;
+  white-space: nowrap;
+}
+.react-flow .react-flow__handle {
+  background: #99a7c1;
+  border: 0;
+  width: 5px;
+  height: 5px;
+  min-width: 5px;
+  min-height: 5px;
+}
+.react-flow .react-flow__controls {
+  border: 1px solid #dae0ee;
+  box-shadow: 0 1px 5px #19234f10;
+  border-radius: 8px;
+  overflow: hidden;
+}
+.react-flow .react-flow__controls-button {
+  height: 34px;
+  width: 34px;
+  color: #3e5173;
+}
+.react-flow__edge-text {
+  font-size: 13px;
+  font-weight: 500;
+}
+section article:last-child {
+  border-bottom: none;
+}
+form label {
+  font-size: 13px;
+  color: #4b5b75;
+  display: grid;
+  gap: 6px;
+}
+dialog {
+  border: 1px solid #d7deef;
+  padding: 26px;
+  border-radius: 16px;
+  margin: auto;
+  width: min(94vw, 510px);
+  color: #18223b;
+}
+dialog::backdrop {
+  background: #111b3859;
+  backdrop-filter: blur(3px);
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 13px;
+  line-height: 1.65;
+}
+@media (max-width: 1080px) {
+  .layout {
+    grid-template-columns: 1fr;
+  }
+  .inspector {
+    max-height: none;
+  }
+  nav {
+    order: 3;
+    width: 100%;
+    overflow: auto;
+  }
+  nav button {
+    height: 48px;
+  }
+  .graph {
+    height: 495px;
+  }
+}
+@media (max-width: 600px) {
+  .wrap {
+    width: 94vw;
+  }
+  .graph {
+    height: 400px;
+  }
+  .bar > * {
+    max-width: 100%;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  nav button {
+    padding-inline: 8px;
+  }
+  .panel {
+    border-radius: 10px;
+  }
+}

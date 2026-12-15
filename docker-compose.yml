@@ -1,0 +1,44 @@
+name: rift
+services:
+  api:
+    build: .
+    command: ["sh","-ec","rift migrate && exec rift serve --host 0.0.0.0"]
+    ports: ["127.0.0.1:${RIFT_PORT:-8000}:8000"]
+    volumes: ["local:/data"]
+    environment:
+      RIFT_PROVIDER: ${RIFT_PROVIDER:-extractive}
+      RIFT_MODEL: ${RIFT_MODEL:-llama3.2:3b}
+      RIFT_PROVIDER_URL: ${RIFT_PROVIDER_URL:-http://host.docker.internal:11434}
+      RIFT_API_KEY:
+      RIFT_NAMESPACE_KEYS:
+      RIFT_PROVIDER_KEY:
+    healthcheck:
+      test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+  web:
+    build: ./apps/web
+    profiles: [web]
+    ports: ["127.0.0.1:${RIFT_WEB_PORT:-3000}:3000"]
+    depends_on:
+      api: {condition: service_healthy}
+  prometheus:
+    image: prom/prometheus:v3.5.0
+    profiles: [observability]
+    volumes: ["./infrastructure/observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro"]
+    ports: ["127.0.0.1:9090:9090"]
+  grafana:
+    image: grafana/grafana:12.2.0
+    profiles: [observability]
+    ports: ["127.0.0.1:3001:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-}
+      GF_SECURITY_DISABLE_INITIAL_ADMIN_CREATION: "true"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
+    volumes:
+      - ./infrastructure/observability/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/observability/dashboards:/var/lib/grafana/dashboards:ro
+volumes:
+  local: {}

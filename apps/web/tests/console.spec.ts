@@ -1,0 +1,28 @@
+import { test, expect } from "@playwright/test";
+test("trace, retrieve and assemble", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "default" }).click();
+  await page
+    .getByLabel("Namespace", { exact: true })
+    .fill(process.env.RIFT_TEST_SPACE || "e2e-" + Date.now());
+  await page.getByRole("button", { name: "Connect", exact: true }).click();
+  await page.getByText("Index sample notes").click();
+  await expect(page.locator(".entity")).toHaveCount(7);
+  await page.locator(".entity", { hasText: "Atlas" }).click();
+  await expect(page.locator("aside h2")).toHaveText("Atlas");
+  await expect(page.locator(".react-flow__edge").first()).toBeVisible();
+  await page.screenshot({ path: "test-results/graph.png", fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect
+    .poll(() => page.evaluate(() => document.documentElement.scrollWidth))
+    .toBeLessThanOrEqual(390);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByText("Retrieval", { exact: true }).click();
+  await page.getByLabel("Query").fill("Atlas");
+  await page.getByRole("button", { name: "Search", exact: true }).click();
+  await expect(page.getByText(/gateway.md/).first()).toBeVisible();
+  await page.getByText("Context", { exact: true }).click();
+  await page.getByLabel("Query").fill("Who owns Atlas?");
+  await page.getByText("Run inference").click();
+  await expect(page.getByText("Assembled prompt")).toBeVisible();
+});
