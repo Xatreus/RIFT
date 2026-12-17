@@ -1,0 +1,193 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      name="description"
+      content="Search your notes, compare ranked passages and copy a cited prompt. RIFT runs this workspace in your browser without an account or API key."
+    />
+    <meta name="referrer" content="no-referrer" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>RIFT · Search your notes</title>
+    <link rel="stylesheet" href="style.css" />
+    <script src="engine.js" defer></script>
+    <script src="app.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <div class="wrap header">
+        <svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true">
+          <path
+            fill="#5146e5"
+            d="M2 3h19l-6 7H9v5l-7 8zM2 31 26 3h6v6L13 31z"
+          />
+          <path fill="#16234b" d="m19 24 6-7 8 14h-9z" />
+        </svg>
+        <strong>RIFT</strong><span class="edition">Browser edition</span>
+        <a
+          class="repo"
+          href="https://github.com/Xatreus/RIFT"
+          target="_blank"
+          rel="noreferrer"
+          >GitHub ↗</a
+        >
+      </div>
+    </header>
+    <main class="wrap">
+      <div class="intro">
+        <div>
+          <h1>Search your notes</h1>
+          <p>Find source passages and build a prompt that fits your budget.</p>
+        </div>
+        <span class="local"><i></i> Processed in this tab</span>
+      </div>
+      <noscript>This workspace requires JavaScript for local search.</noscript>
+      <form id="search" class="panel">
+        <div class="row searchbar">
+          <svg
+            width="22"
+            height="22"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            aria-hidden="true"
+          >
+            <circle cx="10" cy="10" r="7" />
+            <path d="m15 15 6 6" />
+          </svg>
+          <input
+            aria-label="Question"
+            id="query"
+            type="text"
+            placeholder="Ask about a service, person or topic"
+            maxlength="500"
+            required
+            autocomplete="off"
+          />
+          <button class="primary" type="submit">
+            Find evidence <span>→</span>
+          </button>
+        </div>
+        <div class="row tools">
+          <div id="examples" class="row">
+            <small>Try</small><button type="button">Who owns Atlas?</button
+            ><button type="button">What runs on Delta?</button>
+          </div>
+          <label class="budget"
+            >Prompt budget
+            <select id="limit">
+              <option value="256">256 bytes</option>
+              <option value="512" selected>512 bytes</option>
+              <option value="1024">1,024 bytes</option>
+              <option value="2048">2,048 bytes</option>
+              <option value="4096">4,096 bytes</option>
+            </select></label
+          >
+        </div>
+      </form>
+      <p id="error" role="alert"></p>
+      <div class="workspace">
+        <aside class="panel">
+          <div class="row">
+            <h2>Sources</h2>
+            <span id="total" class="pill"></span
+            ><button type="button" id="clear" class="link">Clear all</button>
+          </div>
+          <p class="hint" id="mode"></p>
+          <div id="sources"></div>
+          <div class="source-actions">
+            <button id="paste">+ Paste text</button
+            ><button id="upload">Open files</button>
+          </div>
+          <input
+            hidden
+            id="files"
+            type="file"
+            multiple
+            accept=".txt,.md,.csv,.json,.log"
+          />
+          <p class="hint">
+            TXT, MD, CSV, JSON or LOG as plain text. Up to 12 notes and 256 KB
+            and 6,000 passages in total. Reloading clears your notes.
+          </p>
+          <button class="link" id="sample">Restore sample notes</button>
+        </aside>
+        <section class="panel results" aria-label="Search results">
+          <div class="row">
+            <h2>Ranked evidence</h2>
+            <span id="summary" role="status"></span>
+          </div>
+          <div id="matches"></div>
+          <div class="row meter">
+            <h2>Assembled prompt</h2>
+            <span id="usage"></span>
+          </div>
+          <progress
+            value="0"
+            max="512"
+            id="used"
+            aria-label="Prompt budget used"
+          ></progress>
+          <details id="preview">
+            <summary>Inspect prompt</summary>
+            <pre id="prompt"></pre>
+          </details>
+          <div class="row">
+            <button id="copy" disabled>Copy prompt</button
+            ><small id="copied" role="status"></small>
+          </div>
+        </section>
+      </div>
+      <footer>
+        <b>How it works</b>
+        <p>
+          RIFT ranks sentences with BM25 and character trigram similarity,
+          merges the rankings and fits up to eight unique passages into your
+          UTF-8 byte budget. Every match shares a search term with the question.
+          Review excerpts before using them.
+        </p>
+        <p>
+          This browser edition sends no notes or queries to a server. For PDF
+          indexing, persistent memory, graph traversal and the API,
+          <a
+            href="https://github.com/Xatreus/RIFT#run-locally"
+            rel="noreferrer"
+            target="_blank"
+            >run the full engine ↗</a
+          >.
+        </p>
+      </footer>
+    </main>
+    <dialog id="editor">
+      <form id="edit">
+        <div class="row">
+          <h2 id="heading">Add a note</h2>
+          <button type="button" class="link" id="cancel">Cancel</button>
+        </div>
+        <label
+          >Source name<input
+            required
+            id="name"
+            maxlength="80"
+            placeholder="release-notes.md"
+        /></label>
+        <label
+          >Text<textarea
+            required
+            id="body"
+            rows="9"
+            maxlength="256000"
+            placeholder="Paste notes or documentation"
+          ></textarea>
+        </label>
+        <p role="alert" id="problem"></p>
+        <button class="primary">Save note</button>
+      </form>
+    </dialog>
+  </body>
+</html>

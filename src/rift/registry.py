@@ -1,4 +1,4 @@
-"""Small reproducible classifier for routing between extractive and generative inference."""
+"""Small reproducible classifier for routing between single and multi-source extraction."""
 
 import asyncio
 import hashlib
@@ -19,7 +19,7 @@ from .vectors import words
 
 class Sample(Contract):
     query: str
-    generate: bool
+    fusion: bool
 
 
 def features(query: str) -> list[float]:
@@ -40,10 +40,10 @@ def features(query: str) -> list[float]:
 def train(path: Path, tracking: bool = False) -> dict[str, Any]:
     data = path.read_bytes()
     rows = [Sample.model_validate_json(s) for s in data.splitlines() if s.strip()]
-    if len({r.generate for r in rows}) != 2:
+    if len({r.fusion for r in rows}) != 2:
         raise Fault(422, "Both routing labels are required")
     x = np.array([features(r.query) for r in rows])
-    y = np.array([r.generate for r in rows], dtype=float)
+    y = np.array([r.fusion for r in rows], dtype=float)
     w = np.zeros(4)
     for _ in range(600):
         p = 1 / (1 + np.exp(-(x @ w)))
@@ -54,7 +54,7 @@ def train(path: Path, tracking: bool = False) -> dict[str, Any]:
         "mean": x.mean(axis=0).tolist(),
         "std": x.std(axis=0).tolist(),
         "examples": len(rows),
-        "algorithm": "logistic-v1",
+        "algorithm": "local-logistic-v2",
         "training_accuracy": float(np.mean(((x @ w) >= 0) == y)),
     }
     if tracking:
@@ -97,7 +97,9 @@ async def activate(engine: AsyncEngine, key: str | None) -> str:
 
 async def route(c: AsyncConnection, query: str) -> bool:
     data = await c.scalar(select(models.c.data).where(models.c.state == "active"))
-    return data is None or bool(np.dot(features(query), data["weights"]) >= 0)
+    if data is None or data.get("algorithm") != "local-logistic-v2":
+        return any(features(query)[2:])
+    return bool(np.dot(features(query), data["weights"]) >= 0)
 
 
 async def report(engine: AsyncEngine, samples: Path | None) -> list[dict[str, Any]]:

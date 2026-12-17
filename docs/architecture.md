@@ -19,7 +19,7 @@ flowchart LR
   G --> T
   M --> T
   T --> I[Routing and cache]
-  I --> L[Extractive or configured model]
+  I --> L[Local single or multi-passage extraction]
 ~~~
 
 ## Index publication
@@ -63,6 +63,6 @@ Working memory expires after an hour by default. Episodic consolidation keeps th
 
 ## Inference
 
-A request retrieves evidence, expands graph context, recalls memory and assembles a prompt. Local extraction scores sentences against the query. Configured generation sends a raw prompt to the selected model endpoint. Operators can promote a logistic routing model to choose between these paths when a model is available.
+A request retrieves evidence, expands graph context, recalls memory and assembles a prompt. Local extraction scores query term coverage, context utility and versioned document evidence. The fusion path rewards new query terms and penalizes overlap and repeated sources among the top 100 candidates. It returns up to three lines and counts citations against the output reserve. Pieces cut mid-sentence by the budget are excluded. Matching is lexical, so a related passage can still fail to answer the question. A classifier can override the default automatic choice between these two local paths.
 
-Exact cache keys include the query, selected context, namespace revision, model configuration and budget. A process-local 256-entry LRU can optionally reuse results for similar queries within an identical context scope. Redis shares exact results between processes. Cache checks occur after assembly so TTL changes and retrieval results are observed before reuse. Semantic caching can conflate distinct questions. Keep the default threshold of 1.0 to disable approximate reuse.
+Exact cache keys include the query, selected context, namespace revision, model configuration and budget. A process-local 256-entry LRU can optionally reuse results for similar queries within an identical context scope. Redis shares exact results between processes. Cache checks occur after assembly so TTL changes and retrieval results are observed before reuse. Semantic caching can conflate distinct questions. Keep the default threshold of 1.0 to disable approximate reuse. Production enforces exact matching.

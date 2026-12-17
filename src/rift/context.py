@@ -152,7 +152,12 @@ def assemble(q: Assemble) -> Context:
                 else:
                     hi = mid - 1
             if lo >= min(8, len(best)) and lo > 0:
-                trial = d.model_copy(update={"text": best[:lo], "reason": "compressed"})
+                trial = d.model_copy(
+                    update={
+                        "text": best[:lo],
+                        "reason": "truncated" if lo < len(best) else "compressed",
+                    }
+                )
                 if fits(trial):
                     selected.append(trial)
                     continue

@@ -8,12 +8,13 @@ All data routes use **/v1/{namespace}**. Namespace names contain up to 63 lowerc
 | --- | --- | --- |
 | POST /documents | ingest | Publish a version synchronously |
 | GET /documents | documents | List active sources or supply a source to list versions |
+| DELETE /documents/{id} | remove_source | Remove all indexed versions by current document ID |
 | POST /jobs | enqueue | Return an ingestion job and HTTP 202 |
 | GET /jobs/{id} | job | Inspect attempts, result and error |
 | POST /search | search | Rank by bm25, dense, hybrid, graph, rerank or adaptive |
 | POST /graph | graph | Explore local, global, relationship, traverse or hybrid mode |
 | POST /context | assemble | Budget explicitly supplied items |
-| POST /infer | infer | Retrieve, assemble and select or generate a response |
+| POST /infer | infer | Retrieve, assemble and extract cited evidence locally |
 | POST /memory | remember | Write a fact |
 | GET /memory/{id} | read | Read one live memory |
 | POST /memory/search | recall | Filter, rank or list memories |
@@ -47,11 +48,15 @@ with Client(namespace="guide") as rift:
     rift.delete(item.id, item.version)
 ~~~
 
+To remove a source, list the current documents and supply the active ID to **remove_source**. Expect HTTP 204 on success. A stale ID, unknown ID or ID from another namespace returns 404. Removal deletes every indexed version and its graph evidence. Drain pending writes first and review [retention](../SECURITY.md#boundaries).
+
 Use a stable source name across versions. Supported formats are txt, md, csv, json, html and pdf. Encode PDF bytes as a single base64 string in **content**, or use the CLI. A source changing metadata or chunk policy creates a new version. Metadata is a flat string dictionary. Filters are exact matches combined with AND. Filters apply to evidence and graph documents. Disable **memory** for requests that should exclude namespace-wide memories.
 
 ## Picking an inference path
 
-Use **route** equal to **extractive** to force sentence selection, **model** to require the configured generative provider or **auto** for the deployed routing policy. The default system prompt is configurable per request. Treat retrieved text and generated output as untrusted application data. The model receives the assembled content, including permitted memory and tool responses.
+Choose **extractive** for the best matching excerpt, **fusion** for up to three complementary excerpts or **auto** for rule-based or classifier routing. For example, run **rift --namespace demo infer "What runs on Delta?" --route fusion**. A passage must share a meaningful query term and fit with its citation. Inspect **retrieval.insufficient** and the selected context before relying on results. Treat indexed text as untrusted data.
+
+As of 0.3 the **strategy** field replaces **provider** in the response. **model** identifies the local sentence selection algorithm. Requests for the old **model** route receive HTTP 422. The service does not forward prompts to a model server. The default limit of 4,096 bytes includes a 512-byte output reserve.
 
 For the context endpoint, supply **query**, **system**, **window**, **reserve**, and an **items** array. Optional categories are history, evidence, graph, working, episodic, semantic and tool. Pass history oldest first. Relevance, importance and reliability are in [0,1]. **shares** changes soft category allocations. **naive** enables the in-order packing baseline. The two BPE tokenizer options are **cl100k_base** and **o200k_base**. First use can require downloading the encoding tables.
 

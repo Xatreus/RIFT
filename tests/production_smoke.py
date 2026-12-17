@@ -51,7 +51,12 @@ def test_production_stack():
             headers=headers,
             json={"query": "Atlas", "mode": "traverse", "filters": query["filters"]},
         ).json()["nodes"]
-        assert "Atlas" in c.post("/v1/demo/infer", headers=headers, json=query).json()["answer"]
+        for strategy in ("extractive", "fusion"):
+            result = c.post(
+                "/v1/demo/infer", headers=headers, json={**query, "route": strategy}
+            ).json()
+            assert "Atlas" in result["answer"] and unique + "@1#0" in result["answer"]
+            assert result["strategy"] == strategy
         for _ in range(30):
             try:
                 if c.get(web + "/api/ready").is_success:
@@ -61,3 +66,7 @@ def test_production_stack():
             time.sleep(1)
         assert c.get(web + "/api/v1/demo/documents", headers=headers).is_success
         assert c.get(web + "/api/v1/demo/documents").status_code == 401
+        source = "/v1/demo/documents/" + status["result"]["id"]
+        assert c.delete(source).status_code == 401
+        assert c.delete(web + "/api" + source, headers=headers).status_code == 204
+        assert not c.post("/v1/demo/search", headers=headers, json=query).json()["hits"]

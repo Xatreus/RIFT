@@ -1,6 +1,5 @@
 import re
 from typing import Literal
-from urllib.parse import urlsplit
 
 from pydantic import Field, SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -39,10 +38,6 @@ class Settings(BaseSettings):
     memory_quota: int = Field(1000, ge=1)
     working_budget: int = Field(4096, ge=1)
     half_life_days: float = Field(30, gt=0)
-    provider: Literal["extractive", "ollama", "compatible"] = "extractive"
-    model: str = "llama3.2:3b"
-    provider_url: str = Field("http://127.0.0.1:11434", pattern=r"^https?://")
-    provider_key: SecretStr | None = None
     request_timeout: float = Field(60, gt=0, le=600)
     cache_threshold: float = Field(1.0, ge=0.9, le=1.0)
     cache_seconds: int = Field(300, ge=0, le=86400)
@@ -75,19 +70,6 @@ class Settings(BaseSettings):
                 keys.append(self.metrics_key.get_secret_value())
             if len(set(keys)) != len(keys) or min(map(len, keys)) < 32:
                 raise ValueError("Production keys must be distinct and at least 32 characters")
-            if self.provider != "extractive":
-                endpoint = urlsplit(self.provider_url)
-                if (
-                    not endpoint.hostname
-                    or endpoint.username
-                    or endpoint.query
-                    or endpoint.fragment
-                ):
-                    raise ValueError("Invalid model server URL")
-                if endpoint.scheme != "https" and endpoint.hostname not in {
-                    "localhost",
-                    "127.0.0.1",
-                    "::1",
-                }:
-                    raise ValueError("Use HTTPS for remote inference in production")
+            if self.cache_threshold != 1:
+                raise ValueError("Production requires exact answer caching")
         return self

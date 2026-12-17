@@ -18,7 +18,7 @@ The generator creates **.env.production** exclusively and refuses to overwrite e
 - Production mode requires PostgreSQL, Redis, a separate worker and distinct namespace keys of at least 32 characters. API schema pages are disabled. Health checks expose only status. Metrics require the separate **RIFT_METRICS_KEY** or remain unavailable. Use a private scraper with bearer authorization.
 - Default limits are 120 data requests per namespace per 60-second Redis window, 16 concurrent requests per API process, 100 pending ingestion jobs per namespace, 12 MB per request and a 15-second body read deadline. Requests over the shared rate limit return HTTP 429 with **Retry-After**. Queue pressure also returns 429. Admission fails closed when Redis is unavailable. Size these controls and storage to your workload.
 - Answer caching is off in this profile by default. Set **RIFT_CACHE_SECONDS** only if the data retention policy permits it. The API and worker use read-only root filesystems and bounded temporary space. Each worker renews active job leases and reports its heartbeat through **rift worker-health**.
-- Before opening a service to external traffic, configure TLS and trusted proxy handling, edge limits, database backups, capacity alerts and a tested restore procedure. Use HTTPS for remote generation. The Compose network assumes a trusted single host. Multi-host traffic needs private encrypted connections.
+- Before opening a service to external traffic, configure TLS and trusted proxy handling, edge limits, database backups, capacity alerts and a tested restore procedure. The Compose network assumes a trusted single host. Multi-host traffic needs private encrypted connections.
 
 To stop the stack while preserving data, use the same Compose arguments with **down**. For upgrades, back up PostgreSQL, test the image and migration against a restored copy, then deploy an immutable image. Verify **/ready**, worker health and a known source before switching traffic. Recover from an incompatible migration by restoring the backup and deploying the previous image.
 
@@ -73,29 +73,31 @@ docker compose -p rift-gpu -f docker-compose.yml -f compose.gpu.yml up --build
 
 For a combined cluster and neural deployment, build an image with both extras and assign resources to all encoder processes. Specify each extra when running uv commands so the environment stays synchronized.
 
+## Upgrading to 0.3
+
+Upgrade the API, SDK, MCP server and web console together. No SQL schema change is required from 0.2. Remove previous text generation endpoints, model settings and credentials from deployment files and secret stores. Revoke unused credentials at their issuer. Leave RIFT namespace, metrics, storage and optional local encoder settings in place. Existing hosted routes are rejected. Update clients as described in [the API guide](integration.md#picking-an-inference-path).
+
+The default strategy uses query terms to select single or multi-passage extraction. The engine ignores older routing artifacts. Retrain on the new labels before promotion. For offline neural scoring, prefetch both pinned models and set **HF_HUB_OFFLINE=1**. The default hash encoder and byte counter require no model or vocabulary downloads.
+
 ## Inference and lifecycle
 
 | Setting | Behavior |
 | --- | --- |
-| RIFT_PROVIDER=extractive | Local sentence scoring, no network generation |
-| RIFT_PROVIDER=ollama | Send raw prompts to **RIFT_PROVIDER_URL/api/generate**. Install and pull **RIFT_MODEL** on that server first |
-| RIFT_PROVIDER=compatible | Send prompts to **RIFT_PROVIDER_URL/completions**. Include the API version in the base URL, such as http://localhost:8080/v1. Works with servers exposing the completions contract, including appropriately configured vLLM |
-| RIFT_PROVIDER_KEY | Optional bearer credential for the model endpoint |
 | RIFT_CACHE_SECONDS | TTL in seconds. Zero disables caching |
-| RIFT_CACHE_THRESHOLD | Set to 1 for exact reuse. Values from 0.9 to below 1 also allow similar queries in the same context scope |
+| RIFT_CACHE_THRESHOLD | Set to 1 for exact reuse. Production requires 1. In development, values from 0.9 to below 1 allow similar queries in the same context scope |
 
-The registry holds a small logistic classifier. It predicts whether a request should use a generative model or local extraction. The dataset in **ml/routing.jsonl** is a ten-row fictional development fixture. Replace it with labeled queries and validate separately before promoting. Training accuracy is an in-sample diagnostic.
+The registry holds a small logistic classifier. It chooses single-passage extraction or multi-passage fusion. Both run locally. The dataset in **ml/routing.jsonl** is a ten-row fictional development fixture. Replace it with labeled queries and validate separately before promoting. Training accuracy is an in-sample diagnostic.
 
 ~~~sh
 uv run --frozen rift train ml/routing.jsonl
 uv run --frozen rift models --samples ml/routing.jsonl
 ~~~
 
-Training prints a content-derived digest. Use **rift promote DIGEST** to make that candidate active. The next automatic inference reads the shared registry. **rift rollback** restores the previous active model after at least two distinct promotions. **rift models --samples FILE** compares batch feature means with the training distribution in standard deviation units, using a 0.05 floor. Use labeled JSONL with query and generate fields. The optional **--mlflow** flag logs the dataset digest, training metric and router artifact to **MLFLOW_TRACKING_URI** when installed with **uv run --frozen --extra tracking rift train ml/routing.jsonl --mlflow**. The local file-store smoke test used an explicit file URI with **MLFLOW_ALLOW_FILE_STORE=true**. External LLM weights and endpoints remain separately managed.
+Training prints a content-derived digest. Use **rift promote DIGEST** to make that candidate active. The next automatic inference reads the shared registry. **rift rollback** restores the previous active model after at least two distinct promotions. **rift models --samples FILE** compares batch feature means with the training distribution in standard deviation units, using a 0.05 floor. Use labeled JSONL with query and boolean fusion fields. The optional **--mlflow** flag logs the dataset digest, training metric and router artifact to **MLFLOW_TRACKING_URI** when installed with **uv run --frozen --extra tracking rift train ml/routing.jsonl --mlflow**. The local file-store smoke test used an explicit file URI with **MLFLOW_ALLOW_FILE_STORE=true**.
 
 ## Kubernetes and Terraform
 
-Build and publish an immutable image to your own registry through your normal release process. For the cluster image, pass **--build-arg "EXTRAS=--extra cluster"** to docker build. Create a namespace and a **rift-runtime** Secret in advance using your secret manager. Include **RIFT_DATABASE_URL**, **RIFT_REDIS_URL** and **RIFT_NAMESPACE_KEYS**, plus any required provider settings. The chart enables production mode. Set **RIFT_METRICS_KEY** to expose protected metrics. A pre-install or pre-upgrade Job runs migrations. The chart deploys a ClusterIP API and separate workers.
+Build and publish an immutable image to your own registry through your normal release process. For the cluster image, pass **--build-arg "EXTRAS=--extra cluster"** to docker build. Create a namespace and a **rift-runtime** Secret in advance using your secret manager. Include **RIFT_DATABASE_URL**, **RIFT_REDIS_URL** and **RIFT_NAMESPACE_KEYS**. The chart enables production mode. Set **RIFT_METRICS_KEY** to expose protected metrics. A pre-install or pre-upgrade Job runs migrations. The chart deploys a ClusterIP API and separate workers.
 
 ~~~sh
 helm lint infrastructure/helm

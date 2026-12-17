@@ -4,20 +4,19 @@ import json
 import re
 import time
 from collections import OrderedDict
-from typing import Any
+from typing import Any, Literal
 
-import httpx
 from sqlalchemy.ext.asyncio import AsyncEngine
 
 from .config import Settings
 from .context import assemble, counter
-from .contracts import Answer, Context, Fault, GraphQuery, Piece, Recall, Run, Search
+from .contracts import Answer, Context, GraphQuery, Piece, Recall, Run, Search
 from .db import revision, snapshot
 from .graph import graph
 from .memory import recall
 from .registry import route
-from .retrieval import proximity, search
-from .vectors import Encoder, dot
+from .retrieval import search
+from .vectors import Encoder, dot, words
 
 
 class Cache:
@@ -58,63 +57,62 @@ class Cache:
             self.items.popitem(last=False)
 
 
-def extractive(q: Run, ctx: Context, insufficient: bool) -> str:
-    snippets = []
-    for item in ctx.selected:
-        if item.category not in ("evidence", "graph", "semantic", "episodic", "working", "tool"):
-            continue
-        for sentence in re.split(r"(?<=[.!?])\s+|\n+", item.text):
-            strength = proximity(q.query, sentence)
-            if strength or (item.category == "evidence" and not insufficient):
-                snippets.append(
-                    (strength + item.score * 0.1, f"{sentence} [{item.source or item.category}]")
-                )
-    distinct: dict[str, str] = {}
-    for _, snippet in sorted(snippets, key=lambda t: -t[0]):
-        normalized = " ".join(snippet.rsplit(" [", 1)[0].casefold().rstrip(".?!").split())
-        distinct.setdefault(normalized, snippet)
-    ordered = distinct.values()
-    content = "\n".join(list(ordered)[:3]) or "Insufficient evidence."
+def extractive(q: Run, ctx: Context, fusion: bool) -> str:
+    """Select whole, cited sentences. In fusion mode prefer new terms and sources."""
     count = counter(q.tokenizer)
-    while count(content) > q.reserve:
-        content = content[: max(0, int(len(content) * q.reserve / count(content)))]
-    return content
+    wanted = set(words(q.query))
+    # Identical graph statements should yield to a versioned document citation.
+    unique: dict[str, tuple[float, str, str, set[str]]] = {}
+    for item in ctx.selected:
+        if item.reason == "truncated" or item.category in ("history", "system", "user"):
+            continue
+        for fragment in re.split(r"(?<=[.!?])\s+|\n+", item.text):
+            sentence = fragment.strip()
+            terms = set(words(sentence))
+            overlap = wanted & terms
+            if not overlap:
+                continue
+            label = item.source or item.category
+            line = f"{sentence} [{label}]"
+            if count(line) > q.reserve:
+                continue
+            key = " ".join(sentence.casefold().rstrip(".?!").split())
+            score = len(overlap) / len(wanted) + 0.08 * item.score
+            if item.category == "evidence":
+                score += 0.12
+            if key not in unique or score > unique[key][0]:
+                unique[key] = score, line, re.sub(r"@\d+#\d+$", "", label), terms
+
+    # Bound pairwise work on large contexts and tokenize only complete output lines.
+    pool = sorted(unique.values(), key=lambda row: -row[0])[:100]
+    lines: list[str] = []
+    sources: set[str] = set()
+    selected: list[set[str]] = []
+    covered: set[str] = set()
+    while pool and len(lines) < (3 if fusion else 1):
+
+        def value(row: tuple[float, str, str, set[str]]) -> float:
+            score, _, origin, terms = row
+            similarity = max((len(terms & s) / len(terms | s) for s in selected), default=0.0)
+            novelty = len((terms & wanted) - covered) / len(wanted)
+            return score + 0.45 * novelty - 0.5 * similarity - 0.20 * (origin in sources)
+
+        best = max(pool, key=value)
+        if value(best) <= 0:
+            break
+        pool.remove(best)
+        _, line, origin, terms = best
+        if count("\n".join([*lines, line])) <= q.reserve:
+            sources.add(origin)
+            selected.append(terms)
+            covered.update(terms)
+            lines.append(line)
+    if lines:
+        return "\n".join(lines)
+    return next((s for s in ("Insufficient evidence.", "N/A", "?") if count(s) <= q.reserve), "")
 
 
-async def generate(client: httpx.AsyncClient, cfg: Settings, q: Run, ctx: Context) -> str:
-    base = cfg.provider_url.rstrip("/")
-    headers = (
-        {"Authorization": "Bearer " + cfg.provider_key.get_secret_value()}
-        if cfg.provider_key
-        else {}
-    )
-    body: dict[str, Any] = {"model": cfg.model, "prompt": ctx.prompt, "stream": False}
-    if cfg.provider == "ollama":
-        url = base + "/api/generate"
-        body.update(
-            raw=True, options={"num_predict": q.reserve, "num_ctx": q.window, "temperature": 0}
-        )
-    else:
-        url = base + "/completions"
-        body.update(max_tokens=q.reserve, temperature=0)
-    try:
-        async with asyncio.timeout(cfg.request_timeout):
-            resp = await client.post(url, json=body, headers=headers)
-        resp.raise_for_status()
-        data = resp.json()
-        answer = data["response"] if cfg.provider == "ollama" else data["choices"][0]["text"]
-        if not isinstance(answer, str):
-            raise TypeError
-        return answer
-    except (TimeoutError, httpx.HTTPError, KeyError, ValueError, IndexError, TypeError) as exc:
-        raise Fault(
-            502, "Inference provider unavailable or returned an invalid completion"
-        ) from exc
-
-
-async def run(
-    engine: AsyncEngine, ns: str, q: Run, enc: Encoder, client: httpx.AsyncClient, cache: Cache
-) -> Answer:
+async def run(engine: AsyncEngine, ns: str, q: Run, enc: Encoder, cache: Cache) -> Answer:
     then = time.perf_counter()
     cfg = enc.cfg
     async with snapshot(engine) as c:
@@ -156,20 +154,16 @@ async def run(
                         age_hours=max(0, (time.time() - m.updated) / 3600),
                     )
                 )
-        provider = cfg.provider
-        if q.route == "model" and provider == "extractive":
-            raise Fault(409, "No generative model configured")
-        if q.route == "extractive" or (q.route == "auto" and not await route(c, q.query)):
-            provider = "extractive"
+        fusion = q.route == "fusion" or (q.route == "auto" and await route(c, q.query))
     ctx = await asyncio.to_thread(assemble, q.model_copy(update={"items": items}))
-    model = cfg.model if provider != "extractive" else "sentence-selection-v1"
+    strategy: Literal["fusion", "extractive"] = "fusion" if fusion else "extractive"
+    model = "sentence-selection-v2"
     # Never reuse answers after context, policy, namespace or model changes.
     basis = [
         ns,
         rev,
-        provider,
+        strategy,
         model,
-        cfg.provider_url,
         cfg.version,
         q.tokenizer,
         q.reserve,
@@ -183,14 +177,11 @@ async def run(
     answer = await cache.get(key, scope, vec)
     cached = answer is not None
     if answer is None:
-        if provider == "extractive":
-            answer = await asyncio.to_thread(extractive, q, ctx, results.insufficient)
-        else:
-            answer = await generate(client, cfg, q, ctx)
+        answer = await asyncio.to_thread(extractive, q, ctx, fusion)
         await cache.put(key, scope, vec, answer)
     return Answer(
         answer=answer,
-        provider=provider,
+        strategy=strategy,
         model=model,
         cached=cached,
         context=ctx,

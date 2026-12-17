@@ -3,9 +3,13 @@
 
 [![CI](https://github.com/Xatreus/RIFT/actions/workflows/ci.yml/badge.svg)](https://github.com/Xatreus/RIFT/actions/workflows/ci.yml) · [Getting started](#run-locally) · [API & SDK](docs/integration.md) · [Benchmarks](benchmarks/README.md) · [Deployment](docs/deployment.md) · [Apache 2.0](LICENSE)
 
-RIFT gives applications one API for indexing documents, finding evidence, traversing relationships, storing scoped memories and building prompts within a budget. Each search exposes its scoring components. Each inference returns the evidence and the exact serialized context sent to the selected provider.
+**[Try RIFT in your browser](https://xatreus.github.io/abdul-rahman-portfolio/rift/)** · [Open the standalone files](apps/playground/) · [Release notes](CHANGELOG.md)
 
-The default configuration runs on CPU with SQLite, a signed feature hash and extractive sentence selection. It works offline after installation. The neural profile adds Sentence Transformers and a cross-encoder. For generated prose, connect Ollama or a compatible completions server.
+RIFT is a local retrieval and context engine for AI applications. Index your documents, ask a question and see the passages behind the answer. Every response from the inference API includes the assembled prompt, the evidence it used and the input budget. RIFT needs no hosted AI service or model API key.
+
+Try **What runs on Delta?** in the browser. RIFT finds two services in different notes. Reduce the budget to 256 bytes to see which passages still fit, or add your own text and copy the assembled prompt. The browser edition runs entirely in the tab and clears notes on reload. It uses BM25, trigram similarity and reciprocal rank fusion. It is a smaller implementation of retrieval and prompt assembly.
+
+The full Python engine adds versioned storage, local inference, graph traversal, memory and developer interfaces. The default CPU setup works offline after installation with SQLite and a signed feature hash. The optional neural profile downloads public encoder weights once and performs scoring locally.
 
 ![RIFT graph explorer showing the sample Atlas service notes and their provenance](docs/graph.png)
 
@@ -15,14 +19,9 @@ The screenshot uses the three fictional service notes available through **Index 
 
 An AI agent decides what to do next. RIFT supplies the infrastructure that an agent or an ordinary application can call. For example, an incident assistant can ask which services depend on Delta, follow the graph to the source sentences, then inspect exactly which evidence survived the context budget. RIFT never autonomously plans or executes tools.
 
-| Use case | Provider key |
-| --- | --- |
-| Indexing, search, graph exploration, memory and local cited extracts | None |
-| Local neural search and cross-encoder ranking | None for the public models in the guide. Download weights once |
-| Local Ollama text generation | None for a local server running a downloaded model |
-| Hosted text generation | Depends on the endpoint. Supply its credential to the backend through **RIFT_PROVIDER_KEY** |
+The engine quotes matching text and can combine up to three cited passages. For example, **Who owns Atlas?** returns a passage such as `Meridian owns Atlas. [gateway.md@1#0]` from the sample notes. The citation identifies the source, version and chunk. Check the evidence before acting on an answer. RIFT does not write free-form completions.
 
-Production clients authenticate to RIFT separately. Never put a model-provider key in the browser. Read the [single-host guide](docs/deployment.md#single-host-production-profile) and [security boundaries](SECURITY.md) before sharing a service.
+**Access keys** protect the self-hosted API. The local default needs none. Shared deployments require a separate RIFT key for each namespace. Read the [single-host guide](docs/deployment.md#single-host-production-profile) and [security boundaries](SECURITY.md) before sharing a service.
 
 ## Run locally
 
@@ -55,7 +54,7 @@ npm ci
 npm run dev
 ~~~
 
-Open [the console](http://127.0.0.1:3000), select the namespace control at the top right and enter **demo**. Select Orion, inspect the source sentences, then search for Delta in Retrieval. Context shows the selected text and the budget by category. Alternatively, start in a new namespace and index the sample notes.
+Open [the console](http://127.0.0.1:3000), select the namespace control at the top right and enter **demo**. Select Orion, inspect the source sentences, then search for Delta in Retrieval. Context lets you select single-passage extraction or multi-passage fusion and inspect the byte budget. Use **Add document** to import text, Markdown, HTML, CSV, JSON or a text PDF up to 4 MB. The **Sources** tab can remove a source and all its indexed versions. Alternatively, start in a new namespace and index the sample notes.
 
 ### Docker
 
@@ -95,13 +94,13 @@ For MCP, launch **rift-mcp** from the installed environment with standard input/
 | Area | Implementation |
 | --- | --- |
 | Retrieval | Per-chunk inverted postings, query-time BM25 statistics, cosine similarity, RRF or weighted fusion, adaptive retries and optional cross-encoder ranking |
-| Context | Reserved generation space, category shares, sentence compression, recency, deduplication and final serialized prompt count |
+| Context | Reserved output space, category shares, sentence compression, recency, deduplication and final serialized prompt count |
 | Knowledge | Versioned graph evidence, typed predicates, acronym resolution, NetworkX paths and community summaries |
 | Memory | Working, episodic and approved semantic records, TTL, consolidation, optimistic updates, quotas and temporal recall |
-| Inference | Provider selection, bounded result cache, optional routing classifier, promotion and rollback |
+| Inference | Cited extraction, multi-source fusion, bounded result cache, optional routing classifier, promotion and rollback |
 | Operations | Alembic, independently deployable ingestion worker, request IDs, Prometheus, Grafana, optional OTLP, container and Helm profiles |
 
-Read [Architecture](docs/architecture.md), [Measured retrieval results](benchmarks/README.md), [Build status](BUILD_STATUS.md) and [Contributing](CONTRIBUTING.md). RIFT is an early release. Benchmark scope, deployment checks and remaining limitations are documented there.
+Read [Architecture](docs/architecture.md), [Measured retrieval results](benchmarks/README.md), [Build status](BUILD_STATUS.md) and [Contributing](CONTRIBUTING.md). The production profile targets a single private host. Benchmark scope, deployment checks and remaining limitations are documented there.
 
 ## License
 

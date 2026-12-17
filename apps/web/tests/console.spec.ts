@@ -5,6 +5,8 @@ test("trace, retrieve and assemble", async ({ page }) => {
   await page
     .getByLabel("Namespace", { exact: true })
     .fill(process.env.RIFT_TEST_SPACE || "e2e-" + Date.now());
+  if (process.env.RIFT_TEST_KEY)
+    await page.locator('input[name="key"]').fill(process.env.RIFT_TEST_KEY);
   await page.getByRole("button", { name: "Connect", exact: true }).click();
   await page.getByText("Index sample notes").click();
   await expect(page.locator(".entity")).toHaveCount(7);
@@ -25,4 +27,23 @@ test("trace, retrieve and assemble", async ({ page }) => {
   await page.getByLabel("Query").fill("Who owns Atlas?");
   await page.getByText("Run inference").click();
   await expect(page.getByText("Assembled prompt")).toBeVisible();
+  await expect(page.locator("pre").first()).toContainText(
+    "Meridian owns Atlas. [gateway.md@1#0]",
+  );
+  await page.getByLabel("Local strategy").selectOption("fusion");
+  await page.getByText("Run inference").click();
+  await expect(page.getByText(/fusion ·/)).toBeVisible();
+  await page.getByText("Sources", { exact: true }).click();
+  await page.getByRole("button", { name: "Add document", exact: true }).click();
+  await page.locator("input[type=file]").setInputFiles({
+    name: "test.md",
+    mimeType: "text/markdown",
+    buffer: Buffer.from("Phoenix runs on Delta."),
+  });
+  await page.getByRole("button", { name: "Index document" }).click();
+  const source = page.locator("article").filter({ hasText: "test.md" });
+  await expect(source).toBeVisible();
+  page.once("dialog", (dialog) => dialog.accept());
+  await source.getByText("Remove source").click();
+  await expect(source).toHaveCount(0);
 });

@@ -6,7 +6,6 @@ import time
 from collections.abc import AsyncIterator, Awaitable, Callable
 from contextlib import asynccontextmanager
 
-import httpx
 from fastapi import APIRouter, Depends, FastAPI, Header, Request, Response
 from fastapi.exceptions import RequestValidationError
 from prometheus_client import CONTENT_TYPE_LATEST, Histogram, generate_latest
@@ -40,7 +39,7 @@ from .contracts import (
 from .db import lifespan_db, snapshot, uid
 from .gateway import Admission, BodyLimit, error
 from .graph import graph
-from .ingest import history, ingest
+from .ingest import history, ingest, remove_source
 from .retrieval import search
 from .vectors import Encoder
 
@@ -54,12 +53,8 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-        async with (
-            lifespan_db(cfg) as engine,
-            httpx.AsyncClient(timeout=cfg.request_timeout) as client,
-        ):
+        async with lifespan_db(cfg) as engine:
             app.state.db = engine
-            app.state.http = client
             redis = None
             if cfg.redis_url:
                 from redis.asyncio import Redis
@@ -91,7 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tracer.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=cfg.otlp_endpoint)))
     app = FastAPI(
         title="RIFT",
-        version="0.2.0",
+        version="0.3.0",
         lifespan=lifespan,
         openapi_url=None if cfg.production else "/openapi.json",
     )
@@ -184,7 +179,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
             raise Fault(503, "Dependency unavailable") from exc
         if cfg.production:
             return {"status": "ready"}
-        return {"status": "ready", "embedding": cfg.version, "provider": cfg.provider}
+        return {"status": "ready", "embedding": cfg.version, "inference": "local"}
 
     @app.get("/metrics", include_in_schema=False)
     async def metrics() -> Response:
@@ -199,6 +194,11 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         ns: Space, source: str | None = None, c: AsyncConnection = Depends(connection)
     ) -> list[Indexed]:
         return await history(c, ns, source)
+
+    @router.delete("/documents/{document_id}", status_code=204)
+    async def remove(ns: Space, document_id: str) -> Response:
+        await remove_source(app.state.db, ns, document_id)
+        return Response(status_code=204)
 
     @router.post("/jobs", status_code=202)
     async def submit(ns: Space, body: Document) -> Job:
@@ -232,7 +232,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
 
     @router.post("/infer")
     async def infer(ns: Space, body: Run) -> Answer:
-        return await inference.run(app.state.db, ns, body, enc, app.state.http, app.state.cache)
+        return await inference.run(app.state.db, ns, body, enc, app.state.cache)
 
     @router.post("/memory")
     async def remember(ns: Space, body: Fact) -> Memory:

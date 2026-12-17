@@ -27,7 +27,13 @@ import {
 } from "recharts";
 import { Button } from "../components/ui/button";
 import { MapView, type Graph } from "./network";
-type Doc = { source: string; version: number; chunks: number; sha256: string };
+type Doc = {
+  id: string;
+  source: string;
+  version: number;
+  chunks: number;
+  sha256: string;
+};
 type Hit = {
   source: string;
   text: string;
@@ -46,7 +52,7 @@ type SearchResult = {
 };
 type Answer = {
   answer: string;
-  provider: string;
+  strategy: string;
   cached: boolean;
   context: {
     usage: Record<string, number>;
@@ -82,6 +88,31 @@ const titles = [
   "Memory",
   "Source documents",
 ];
+async function readDocument(file: File) {
+  const format = file.name.split(".").pop()?.toLowerCase();
+  if (!format || !["txt", "md", "html", "json", "csv", "pdf"].includes(format))
+    throw new Error("Choose a TXT, MD, HTML, JSON, CSV or PDF file.");
+  if (!file.size || file.size > 4000000)
+    throw new Error("Choose a non-empty file up to 4 MB.");
+  const bytes = new Uint8Array(await file.arrayBuffer());
+  let content = "";
+  if (format === "pdf") {
+    if (new TextDecoder().decode(bytes.slice(0, 5)) !== "%PDF-")
+      throw new Error("Invalid PDF header.");
+    const parts: string[] = [];
+    for (let i = 0; i < bytes.length; i += 16384)
+      parts.push(String.fromCharCode(...bytes.subarray(i, i + 16384)));
+    content = btoa(parts.join(""));
+  } else {
+    try {
+      content = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
+    } catch {
+      throw new Error("Save this document as UTF-8 and try again.");
+    }
+  }
+  return { source: file.name, format, content };
+}
+
 export default function Home() {
   const [tab, go] = useState(0);
   const [space, setSpace] = useState("default");
@@ -89,6 +120,10 @@ export default function Home() {
   const [docs, setDocs] = useState<Doc[]>([]);
   const [g, setGraph] = useState<Graph>();
   const [query, setQuery] = useState("");
+  const [file, setFile] = useState<File>();
+  const [formVersion, refreshForm] = useState(0);
+  const [strategy, setStrategy] = useState("auto");
+  const [budget, setBudget] = useState("4096");
   const [mode, change] = useState("hybrid");
   const [hops, setHops] = useState("2");
   const [relation, setRelation] = useState("");
@@ -100,9 +135,13 @@ export default function Home() {
   const [modal, setModal] = useState("document");
   const dialog = useRef<HTMLDialogElement>(null);
   const sequence = useRef(0);
-  async function request<T>(path: string, body?: object): Promise<T> {
+  async function request<T>(
+    path: string,
+    body?: object,
+    method?: "DELETE",
+  ): Promise<T> {
     const r = await fetch("/api/v1/" + space + "/" + path, {
-      method: body ? "POST" : "GET",
+      method: method ?? (body ? "POST" : "GET"),
       headers: {
         "Content-Type": "application/json",
         ...(key ? { Authorization: "Bearer " + key } : {}),
@@ -115,7 +154,7 @@ export default function Home() {
         (await r.json().catch(() => null))?.error?.message ||
           "API unavailable. Check RIFT_URL and credentials.",
       );
-    return r.json();
+    return r.status === 204 ? (undefined as T) : r.json();
   }
   async function execute(fn: (valid: () => boolean) => Promise<void>) {
     const current = ++sequence.current;
@@ -153,6 +192,9 @@ export default function Home() {
     void execute(load);
   }, [space, key]);
   function open(name: string) {
+    setError("");
+    setFile(undefined);
+    refreshForm((n) => n + 1);
     setModal(name);
     dialog.current?.showModal();
   }
@@ -161,18 +203,23 @@ export default function Home() {
     const data = new FormData(e.currentTarget);
     const field = (name: string) => String(data.get(name) || "");
     if (modal === "connection") {
-      setKey(field("key"));
+      setKey(field("key").trim());
       setSpace(field("space"));
       dialog.current?.close();
       return;
     }
     void execute(async (valid) => {
       if (modal === "document")
-        await request("documents", {
-          source: field("source"),
-          format: field("format"),
-          content: field("content"),
-        });
+        await request(
+          "documents",
+          file
+            ? await readDocument(file)
+            : {
+                source: field("source"),
+                format: field("format"),
+                content: field("content"),
+              },
+        );
       else
         await request("memory", {
           key: field("name"),
@@ -186,6 +233,26 @@ export default function Home() {
         setQuery("");
         setAnswer(undefined);
         setResult(undefined);
+      }
+    });
+  }
+  function remove(doc: Doc) {
+    if (
+      !window.confirm(
+        "Remove all indexed versions of " +
+          doc.source +
+          " from " +
+          space +
+          "? This cannot be undone.",
+      )
+    )
+      return;
+    void execute(async (valid) => {
+      await request("documents/" + doc.id, undefined, "DELETE");
+      if (valid()) {
+        setAnswer(undefined);
+        setResult(undefined);
+        await load(valid);
       }
     });
   }
@@ -204,7 +271,11 @@ export default function Home() {
         const data = await request<SearchResult>("search", { query, mode });
         if (valid()) setResult(data);
       } else if (tab === 2) {
-        const data = await request<Answer>("infer", { query });
+        const data = await request<Answer>("infer", {
+          query,
+          route: strategy,
+          window: Number(budget),
+        });
         if (valid()) setAnswer(data);
       } else if (tab === 3) {
         const data = await request<Fact[]>("memory/search", { query, k: 50 });
@@ -234,6 +305,9 @@ export default function Home() {
                   key={name}
                   className={tab === i ? "active" : ""}
                   onClick={() => {
+                    if (busy) return;
+                    setResult(undefined);
+                    setAnswer(undefined);
                     go(i);
                     setQuery("");
                     setRelation("");
@@ -317,7 +391,11 @@ export default function Home() {
                 className="w-full pl-10"
                 value={query}
                 required={tab === 1 || tab === 2}
-                onChange={(e) => setQuery(e.target.value)}
+                onChange={(e) => {
+                  setQuery(e.target.value);
+                  setAnswer(undefined);
+                  setResult(undefined);
+                }}
               />
             </div>
             {tab === 0 && (
@@ -360,6 +438,36 @@ export default function Home() {
                   ),
                 )}
               </select>
+            )}
+            {tab === 2 && (
+              <>
+                <select
+                  aria-label="Local strategy"
+                  value={strategy}
+                  onChange={(e) => {
+                    setStrategy(e.target.value);
+                    setAnswer(undefined);
+                  }}
+                >
+                  <option value="auto">Automatic</option>
+                  <option value="extractive">Single passage</option>
+                  <option value="fusion">Fuse passages</option>
+                </select>
+                <select
+                  aria-label="Context window"
+                  value={budget}
+                  onChange={(e) => {
+                    setBudget(e.target.value);
+                    setAnswer(undefined);
+                  }}
+                >
+                  {[1024, 2048, 4096, 8192, 16384].map((n) => (
+                    <option key={n} value={n}>
+                      {n} bytes
+                    </option>
+                  ))}
+                </select>
+              </>
             )}
             <Button disabled={busy} className="bg-slate-900 hover:bg-slate-700">
               {tab === 0 ? "Explore" : tab === 2 ? "Run inference" : "Search"}
@@ -460,7 +568,7 @@ export default function Home() {
           <div className="layout">
             <section className="panel p-6 grid gap-4">
               <small>
-                {answer.provider} ·{" "}
+                {answer.strategy} ·{" "}
                 {answer.cached ? "cache hit" : "fresh response"}
               </small>
               <pre>{answer.answer}</pre>
@@ -519,10 +627,18 @@ export default function Home() {
               <article key={d.source} className="line p-5">
                 <div className="bar mb-2">
                   <FileText size={16} />
-                  <h3>{d.source}</h3>
+                  <h3 className="break-all">{d.source}</h3>
                   <span className="chip">
                     v{d.version} · {d.chunks} chunks
                   </span>
+                  <Button
+                    variant="outline"
+                    disabled={busy}
+                    className="ml-auto text-rose-700"
+                    onClick={() => remove(d)}
+                  >
+                    Remove source
+                  </Button>
                 </div>
                 <code className="break-all">{d.sha256}</code>
               </article>
@@ -539,8 +655,16 @@ export default function Home() {
           </div>
         )}
       </main>
-      <dialog ref={dialog} onClose={() => setError("")}>
-        <form key={modal} onSubmit={submit} className="grid gap-4">
+      <dialog
+        ref={dialog}
+        onClose={() => {
+          setError("");
+          setFile(undefined);
+          refreshForm((n) => n + 1);
+          setModal("document");
+        }}
+      >
+        <form key={formVersion} onSubmit={submit} className="grid gap-4">
           <div className="bar justify-between">
             <h2>
               {modal === "connection"
@@ -570,8 +694,13 @@ export default function Home() {
                 />
               </label>
               <label>
-                API key · held in this tab
-                <input name="key" type="password" defaultValue={key} />
+                RIFT access key · held in this tab
+                <input
+                  name="key"
+                  type="password"
+                  autoComplete="off"
+                  defaultValue={key}
+                />
               </label>
             </>
           ) : (
@@ -579,21 +708,48 @@ export default function Home() {
               {modal === "document" ? (
                 <>
                   <label>
-                    Source name
+                    Import a file
                     <input
-                      name="source"
-                      required
-                      placeholder="architecture.md"
+                      type="file"
+                      accept=".txt,.md,.html,.json,.csv,.pdf"
+                      onChange={(e) => {
+                        setFile(e.target.files?.[0]);
+                        setError("");
+                      }}
                     />
                   </label>
-                  <label>
-                    Content format
-                    <select name="format">
-                      {["md", "txt", "html", "json", "csv"].map((f) => (
-                        <option key={f}>{f}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <p className="text-sm">
+                    TXT, MD, HTML, JSON, CSV or text PDF up to 4 MB. Reusing a
+                    source name creates a new version.
+                  </p>
+                  {file ? (
+                    <Button
+                      variant="outline"
+                      type="button"
+                      onClick={() => open("document")}
+                    >
+                      Paste text instead
+                    </Button>
+                  ) : (
+                    <>
+                      <label>
+                        Source name
+                        <input
+                          name="source"
+                          required
+                          placeholder="architecture.md"
+                        />
+                      </label>
+                      <label>
+                        Content format
+                        <select name="format">
+                          {["md", "txt", "html", "json", "csv"].map((f) => (
+                            <option key={f}>{f}</option>
+                          ))}
+                        </select>
+                      </label>
+                    </>
+                  )}
                 </>
               ) : (
                 <>
@@ -615,10 +771,12 @@ export default function Home() {
                   </span>
                 </>
               )}
-              <label>
-                Content
-                <textarea name="content" required rows={7} />
-              </label>
+              {!file && (
+                <label>
+                  Content
+                  <textarea name="content" required rows={4} />
+                </label>
+              )}
             </>
           )}
           {error && <p className="text-rose-700">{error}</p>}

@@ -249,12 +249,12 @@ class Run(Assemble):
     filters: Tags = Field(default_factory=dict, max_length=32)
     memory: bool = True
     graph: bool = True
-    route: Literal["auto", "extractive", "model"] = "auto"
+    route: Literal["auto", "extractive", "fusion"] = "auto"
 
 
 class Answer(Contract):
     answer: str
-    provider: str
+    strategy: Literal["extractive", "fusion"]
     model: str
     cached: bool
     context: Context

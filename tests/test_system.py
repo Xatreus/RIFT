@@ -136,6 +136,8 @@ def test_sdk_cache(api):
         assert sdk.read(fact.id).key == sdk.recall(Recall(query="Atlas"))[0].key
         updated = sdk.update(fact.id, Change(key=fact.key, expected_version=1, text="Delta"))
         sdk.delete(updated.id, 2)
+        sdk.remove_source(sdk.documents()[0].id)
+        assert not sdk.documents()
 
 
 async def test_durable_queue(config):

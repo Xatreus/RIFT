@@ -6,12 +6,8 @@ services:
     ports: ["127.0.0.1:${RIFT_PORT:-8000}:8000"]
     volumes: ["local:/data"]
     environment:
-      RIFT_PROVIDER: ${RIFT_PROVIDER:-extractive}
-      RIFT_MODEL: ${RIFT_MODEL:-llama3.2:3b}
-      RIFT_PROVIDER_URL: ${RIFT_PROVIDER_URL:-http://host.docker.internal:11434}
       RIFT_API_KEY:
       RIFT_NAMESPACE_KEYS:
-      RIFT_PROVIDER_KEY:
     healthcheck:
       test: ["CMD","python","-c","import urllib.request;urllib.request.urlopen('http://127.0.0.1:8000/ready')"]
       interval: 10s

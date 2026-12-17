@@ -71,6 +71,12 @@ class Client:
             self._request("documents", None, "GET", **({"source": source} if source else {}))
         )
 
+    def remove_source(self, document_id: str) -> None:
+        """Remove all indexed versions using the current document ID."""
+        if len(document_id) != 32 or any(ch not in "0123456789abcdef" for ch in document_id):
+            raise ValueError("Invalid document ID")
+        self._request("documents/" + document_id, method="DELETE")
+
     def enqueue(self, doc: Document) -> Job:
         return Job.model_validate(self._request("jobs", doc))
 

@@ -35,7 +35,7 @@ def production(**changes):
         {"namespace_keys": {"a": "a" * 32, "b": "a" * 32}},
         {"redis_url": None},
         {"database_url": "sqlite+aiosqlite:///test.db"},
-        {"provider": "compatible", "provider_url": "http://models.example.com"},
+        {"cache_threshold": 0.95},
         {"inline_worker": True},
     ],
 )

@@ -131,6 +131,25 @@ async def history(c: AsyncConnection, ns: str, source: str | None = None) -> lis
     return [indexed(row, False) for row in await c.execute(stmt.order_by(docs.c.revision.desc()))]
 
 
+async def remove_source(engine: AsyncEngine, ns: str, document_id: str) -> None:
+    """Require the current revision ID so a stale client cannot delete a re-indexed source."""
+    async with engine.begin() as c:
+        await lock_space(c, ns)
+        source = await c.scalar(
+            select(docs.c.source).where(
+                docs.c.ns == ns, docs.c.id == document_id, docs.c.active.is_(True)
+            )
+        )
+        if not source:
+            raise Fault(404, "Active document not found. Refresh the source list.")
+        target = (docs.c.ns == ns) & (docs.c.source == source)
+        versions = select(docs.c.id).where(target)
+        # Foreign keys cascade from chunks to postings and graph edges.
+        await c.execute(chunks.delete().where(chunks.c.ns == ns, chunks.c.doc.in_(versions)))
+        await c.execute(docs.delete().where(target))
+        await bump(c, ns)
+
+
 def prepare(
     d: Document, enc: Encoder
 ) -> tuple[

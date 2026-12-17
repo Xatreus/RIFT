@@ -72,6 +72,8 @@ def main() -> None:
         p.add_argument("query")
         if name == "search":
             p.add_argument("--mode", default="hybrid")
+        if name == "infer":
+            p.add_argument("--route", choices=("auto", "extractive", "fusion"), default="auto")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if args.command == "worker-health":
@@ -108,5 +110,5 @@ def main() -> None:
                 case "graph":
                     result = c.graph(GraphQuery(query=args.query, mode="traverse"))
                 case "infer":
-                    result = c.infer(Run(query=args.query))
+                    result = c.infer(Run(query=args.query, route=args.route))
             print(result.model_dump_json(indent=2))

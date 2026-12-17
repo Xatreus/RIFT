@@ -1,6 +1,5 @@
 import base64
 import io
-import json
 import sys
 
 import httpx
@@ -10,9 +9,7 @@ from mcp.client.stdio import stdio_client
 from pypdf import PdfWriter
 from pypdf.generic import DecodedStreamObject, DictionaryObject, NameObject
 
-from rift.context import assemble
-from rift.contracts import Document, Fault, Run
-from rift.inference import generate
+from rift.contracts import Document
 from rift.ingest import decode
 
 
@@ -27,26 +24,63 @@ async def test_stdio_contract():
         assert {t.name for t in tools.tools} == {"assemble", "search", "infer", "graph", "recall"}
 
 
-@pytest.mark.parametrize("provider", ["ollama", "compatible"])
-async def test_provider_request_contract(config, provider):
-    config.provider = provider
-    q = Run(query="Trace the path", window=612, reserve=128)
-    ctx = assemble(q)
+@pytest.mark.parametrize("strategy", ["fusion", "extractive"])
+def test_inference_offline(api, strategy, monkeypatch):
+    def fail(*args, **kwargs):
+        pytest.fail("Unexpected network access")
 
-    def simulate(req):
-        data = json.loads(req.content)
-        assert data["prompt"] == ctx.prompt
-        if provider == "ollama":
-            assert data["options"]["num_predict"] == 128 and data["raw"]
-            return httpx.Response(200, json={"response": "sample"})
-        assert req.url.path == "/completions" and data["max_tokens"] == 128
-        return httpx.Response(200, json={"choices": [{"text": "sample"}]})
+    monkeypatch.setattr("socket.socket.connect", fail)
+    monkeypatch.setattr(httpx.AsyncClient, "send", fail)
+    body = {
+        "query": "Compare Atlas and Orion",
+        "route": strategy,
+        "items": [
+            {"category": "evidence", "source": "atlas.md", "text": "Meridian owns Atlas."},
+            {"category": "evidence", "source": "orion.md", "text": "Orion runs on Delta."},
+            {"category": "graph", "text": "Meridian owns Atlas"},
+            {"category": "history", "text": "Atlas has no owner."},
+        ],
+    }
+    data = api.post("/v1/a/infer", json=body).json()
+    assert data["strategy"] == strategy
+    answers = set(data["answer"].splitlines())
+    expected = {"Meridian owns Atlas. [atlas.md]", "Orion runs on Delta. [orion.md]"}
+    assert answers <= expected and len(answers) == (2 if strategy == "fusion" else 1)
+    assert api.post("/v1/a/infer", json={**body, "route": "model"}).status_code == 422
+    for change in ({"query": "Jupiter"}, {"reserve": 26}):
+        reply = api.post("/v1/a/infer", json={**body, **change}).json()
+        assert reply["answer"] == "Insufficient evidence."
 
-    async with httpx.AsyncClient(transport=httpx.MockTransport(simulate)) as c:
-        assert await generate(c, config, q, ctx) == "sample"
-    async with httpx.AsyncClient(transport=httpx.MockTransport(lambda r: httpx.Response(503))) as c:
-        with pytest.raises(Fault, match="provider"):
-            await generate(c, config, q, ctx)
+
+def test_never_quote_a_budget_cutoff(api):
+    body = {
+        "query": "Atlas",
+        "window": 240,
+        "reserve": 54,
+        "items": [{"category": "evidence", "text": "Atlas is " + ("very " * 30) + "small."}],
+    }
+    response = api.post("/v1/a/infer", json=body).json()
+    assert response["answer"] == "Insufficient evidence."
+    assert "truncated" in [p["reason"] for p in response["context"]["selected"]]
+
+
+def test_remove_source_and_invalidate(api):
+    root = "/v1/a/"
+    doc = {"source": "first", "content": "Atlas uses Orion."}
+    first = api.post(root + "documents", json=doc).json()["id"]
+    doc["content"] = "Meridian owns Atlas."
+    current = api.post(root + "documents", json=doc).json()["id"]
+    assert api.delete(root + "documents/" + first).status_code == 404
+    assert api.delete("/v1/b/documents/" + current).status_code == 404
+    q = {"query": "Who owns Atlas?"}
+    assert "Meridian" in api.post(root + "infer", json=q).json()["answer"]
+    assert api.post(root + "infer", json=q).json()["cached"]
+    assert api.delete(root + "documents/" + current).status_code == 204
+    assert not api.get(root + "documents?source=first").json()
+    assert not api.post(root + "graph", json={}).json()["edges"]
+    after = api.post(root + "infer", json=q).json()
+    assert not after["cached"] and not after["retrieval"]["hits"]
+    assert after["answer"] == "Insufficient evidence."
 
 
 def test_read_pdf_with_title():
