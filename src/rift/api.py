@@ -86,7 +86,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         tracer.add_span_processor(BatchSpanProcessor(OTLPSpanExporter(endpoint=cfg.otlp_endpoint)))
     app = FastAPI(
         title="RIFT",
-        version="0.3.0",
+        version="0.4.0",
         lifespan=lifespan,
         openapi_url=None if cfg.production else "/openapi.json",
     )

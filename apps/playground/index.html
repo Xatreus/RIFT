@@ -1,109 +1,203 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-theme="dark">
   <head>
     <meta charset="utf-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="color-scheme" content="dark light" />
     <meta
       name="description"
-      content="Search your notes, compare ranked passages and copy a cited prompt. RIFT runs this workspace in your browser without an account or API key."
+      content="Ask questions about your own files, summarize notes, and find commands with citations to the original lines. Runs locally in your browser."
     />
     <meta name="referrer" content="no-referrer" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; connect-src 'none'; img-src data:; base-uri 'none'; form-action 'none'; object-src 'none'"
     />
-    <title>RIFT · Search your notes</title>
-    <link rel="stylesheet" href="style.css" />
-    <script src="engine.js" defer></script>
-    <script src="app.js" defer></script>
+    <title>RIFT · Ask your files</title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 34 34'%3E%3Cpath fill='%235d9bff' d='M2 3h19l-6 7H9v5l-7 8zM2 31 26 3h6v6L13 31zM19 24l6-7 8 14h-9z'/%3E%3C/svg%3E"
+    />
+    <link rel="stylesheet" href="style.css?v=4" />
+    <script src="engine.js?v=4" defer></script>
+    <script src="app.js?v=4" defer></script>
   </head>
   <body>
+    <svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" class="sprites">
+      <symbol id="file" viewBox="0 0 24 24">
+        <path d="M14 2H5v20h14V7zM14 2v6h5M9 12h6m-6 4h5" />
+      </symbol>
+      <symbol id="close" viewBox="0 0 24 24">
+        <path d="m6 6 12 12M6 18 18 6" />
+      </symbol>
+      <symbol id="uploadIcon" viewBox="0 0 24 24">
+        <path d="M12 16V3m-5 5 5-5 5 5M3 15v5h18v-5" />
+      </symbol>
+      <symbol id="clipboard" viewBox="0 0 24 24">
+        <path d="M8 5H5v16h14V5h-3M8 3h8v4H8zM9 12h6m-6 4h4" />
+      </symbol>
+      <symbol id="copyIcon" viewBox="0 0 24 24">
+        <rect x="8" y="8" width="12" height="13" rx="2" />
+        <path d="M15 5V3H3v13h2" />
+      </symbol>
+      <symbol id="downloadIcon" viewBox="0 0 24 24">
+        <path d="M12 3v13m-5-5 5 5 5-5M4 17v4h16v-4" />
+      </symbol>
+      <symbol id="sun" viewBox="0 0 24 24">
+        <circle cx="12" cy="12" r="4" />
+        <path
+          d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"
+        />
+      </symbol>
+      <symbol id="moon" viewBox="0 0 24 24">
+        <path d="M20 15A9 9 0 0 1 9 4a9 9 0 1 0 11 11Z" />
+      </symbol>
+      <symbol id="lock" viewBox="0 0 24 24">
+        <rect x="5" y="10" width="14" height="11" rx="2" />
+        <path d="M8 10V7a4 4 0 1 1 8 0v3m-4 5v2" />
+      </symbol>
+      <symbol id="star" viewBox="0 0 24 24">
+        <path d="M10 4q1 8 8 9-7 1-8 9-1-8-8-9 7-1 8-9Zm9-3v6m-3-3h6" />
+      </symbol>
+      <symbol id="go" viewBox="0 0 24 24">
+        <path d="M4 12h16m-6-6 6 6-6 6" />
+      </symbol>
+      <symbol id="lines" viewBox="0 0 24 24">
+        <path d="M4 5h16M4 10h11M4 15h16M4 20h8" />
+      </symbol>
+      <symbol id="terminal" viewBox="0 0 24 24">
+        <path d="m4 6 6 6-6 6m9 0h7" />
+      </symbol>
+      <symbol id="find" viewBox="0 0 24 24">
+        <circle cx="10.5" cy="10.5" r="7" />
+        <path d="m16 16 5 5" />
+      </symbol>
+      <symbol id="arrow" viewBox="0 0 24 24">
+        <path d="M6 18 18 6m-10 0h10v10" />
+      </symbol>
+      <symbol id="settings" viewBox="0 0 24 24">
+        <path d="M4 7h3m4 0h9M4 17h9m4 0h3" />
+        <circle cx="9" cy="7" r="2" />
+        <circle cx="15" cy="17" r="2" />
+      </symbol>
+    </svg>
     <header>
-      <div class="wrap header">
-        <svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true">
-          <path
-            fill="#5146e5"
-            d="M2 3h19l-6 7H9v5l-7 8zM2 31 26 3h6v6L13 31z"
-          />
-          <path fill="#16234b" d="m19 24 6-7 8 14h-9z" />
-        </svg>
-        <strong>RIFT</strong><span class="edition">Browser edition</span>
+      <div class="wrap bar">
+        <div class="brand">
+          <svg viewBox="0 0 34 34" width="31" height="31" aria-hidden="true">
+            <path
+              fill="currentColor"
+              d="M2 3h19l-6 7H9v5l-7 8zM2 31 26 3h6v6L13 31z"
+            />
+            <path fill="#4c87ff" d="m19 24 6-7 8 14h-9z" /></svg
+          >RIFT
+        </div>
+        <span class="edition">Browser edition</span>
+        <button class="privacy" id="privacy">
+          <svg class="ic"><use href="#lock" /></svg>Local only
+        </button>
+        <button
+          class="square"
+          id="theme"
+          aria-label="Switch to light mode"
+          title="Switch to light mode"
+        >
+          <svg class="ic"><use href="#sun" /></svg>
+        </button>
         <a
-          class="repo"
+          class="github"
           href="https://github.com/Xatreus/RIFT"
           target="_blank"
-          rel="noreferrer"
-          >GitHub ↗</a
-        >
+          rel="noopener noreferrer"
+          >GitHub <svg class="ic"><use href="#arrow" /></svg
+        ></a>
       </div>
     </header>
     <main class="wrap">
-      <div class="intro">
-        <div>
-          <h1>Search your notes</h1>
-          <p>Find source passages and build a prompt that fits your budget.</p>
-        </div>
-        <span class="local"><i></i> Processed in this tab</span>
-      </div>
-      <noscript>This workspace requires JavaScript for local search.</noscript>
-      <form id="search" class="panel">
-        <div class="row searchbar">
-          <svg
-            width="22"
-            height="22"
-            viewBox="0 0 24 24"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            aria-hidden="true"
-          >
-            <circle cx="10" cy="10" r="7" />
-            <path d="m15 15 6 6" />
-          </svg>
-          <input
-            aria-label="Question"
-            id="query"
-            type="text"
-            placeholder="Ask about a service, person or topic"
-            maxlength="500"
-            required
-            autocomplete="off"
+      <div class="hero">
+        <svg class="flow" viewBox="0 0 500 136" aria-hidden="true">
+          <defs>
+            <linearGradient id="beam">
+              <stop stop-color="#487bff" stop-opacity="0" />
+              <stop offset=".4" stop-color="#387eff" />
+              <stop offset=".58" stop-color="#78eaff" />
+              <stop offset=".75" stop-color="#6898ff" />
+              <stop offset="1" stop-color="#446bff" stop-opacity="0" />
+            </linearGradient>
+            <radialGradient id="halo">
+              <stop stop-color="#b6f8ff" />
+              <stop offset=".09" stop-color="#4bdfff" />
+              <stop offset=".4" stop-color="#2e7cff" stop-opacity=".7" />
+              <stop offset="1" stop-color="#294aff" stop-opacity="0" />
+            </radialGradient>
+          </defs>
+          <g id="waves" fill="none" stroke="url(#beam)"></g>
+          <ellipse
+            cx="290"
+            cy="70"
+            rx="90"
+            ry="43"
+            fill="url(#halo)"
+            opacity=".55"
           />
-          <button class="primary" type="submit">
-            Find evidence <span>→</span>
-          </button>
-        </div>
-        <div class="row tools">
-          <div id="examples" class="row">
-            <small>Try</small><button type="button">Who owns Atlas?</button
-            ><button type="button">What runs on Delta?</button>
-          </div>
-          <label class="budget"
-            >Prompt budget
-            <select id="limit">
-              <option value="256">256 bytes</option>
-              <option value="512" selected>512 bytes</option>
-              <option value="1024">1,024 bytes</option>
-              <option value="2048">2,048 bytes</option>
-              <option value="4096">4,096 bytes</option>
-            </select></label
-          >
-        </div>
+          <path
+            d="M290 45Q292 69 324 70Q292 71 290 95Q288 71 256 70Q288 69 290 45"
+            fill="white"
+          />
+        </svg>
+        <h1>Ask your <span>files.</span></h1>
+        <p>
+          Get the key points, find a command, or trace an answer back to the
+          exact line.
+        </p>
+      </div>
+      <noscript>Enable JavaScript to process files in your browser.</noscript>
+      <form id="search" autocomplete="off">
+        <svg class="ic"><use href="#find" /></svg>
+        <input
+          aria-label="Question"
+          id="query"
+          placeholder="Ask a question or enter a topic…"
+          type="text"
+          spellcheck="false"
+          maxlength="500"
+          required
+          autocomplete="off"
+        />
+        <button
+          id="resetQuery"
+          class="square"
+          type="button"
+          aria-label="Clear question"
+        >
+          <svg class="ic"><use href="#close" /></svg>
+        </button>
+        <button class="primary" type="submit">
+          Ask RIFT <svg class="ic"><use href="#go" /></svg>
+        </button>
       </form>
+      <div class="tools row">
+        <button id="overview">
+          <svg class="ic"><use href="#lines" /></svg>Summarize
+        </button>
+        <button id="commands">
+          <svg class="ic"><use href="#terminal" /></svg>Find commands
+        </button>
+        <div id="suggestions" class="row"></div>
+      </div>
       <p id="error" role="alert"></p>
       <div class="workspace">
         <aside class="panel">
           <div class="row">
-            <h2>Sources</h2>
-            <span id="total" class="pill"></span
-            ><button type="button" id="clear" class="link">Clear all</button>
+            <h2>Files</h2>
+            <span id="total" class="count"></span
+            ><button id="clear" class="minor right">Clear all</button>
           </div>
-          <p class="hint" id="mode"></p>
-          <div id="sources"></div>
-          <div class="source-actions">
-            <button id="paste">+ Paste text</button
-            ><button id="upload">Open files</button>
-          </div>
+          <button id="upload">
+            <svg class="ic"><use href="#uploadIcon" /></svg
+            ><span>Open files <span class="drop">or drop here</span></span
+            ><small>TXT · MD · CSV · JSON · LOG</small>
+          </button>
           <input
             hidden
             id="files"
@@ -111,83 +205,184 @@
             multiple
             accept=".txt,.md,.csv,.json,.log"
           />
-          <p class="hint">
-            TXT, MD, CSV, JSON or LOG as plain text. Up to 12 notes and 256 KB
-            and 6,000 passages in total. Reloading clears your notes.
+          <button class="compact" id="paste">
+            <svg class="ic"><use href="#clipboard" /></svg>Paste text
+          </button>
+          <div class="row library">
+            <span id="mode"></span
+            ><button id="sample" class="minor right">Load sample</button>
+          </div>
+          <div id="sources"></div>
+          <p id="hint"></p>
+          <p class="fine">
+            Up to 12 files, 256 KB total. Your files stay in this tab and clear
+            on reload.
           </p>
-          <button class="link" id="sample">Restore sample notes</button>
         </aside>
-        <section class="panel results" aria-label="Search results">
-          <div class="row">
-            <h2>Ranked evidence</h2>
-            <span id="summary" role="status"></span>
-          </div>
-          <div id="matches"></div>
-          <div class="row meter">
-            <h2>Assembled prompt</h2>
-            <span id="usage"></span>
-          </div>
-          <progress
-            value="0"
-            max="512"
-            id="used"
-            aria-label="Prompt budget used"
-          ></progress>
-          <details id="preview">
-            <summary>Inspect prompt</summary>
-            <pre id="prompt"></pre>
+        <div class="results">
+          <section class="panel main" aria-label="Answer">
+            <div class="row resultHead">
+              <div class="spark">
+                <svg class="ic"><use href="#star" /></svg>
+              </div>
+              <h2 id="resultTitle">Answer</h2>
+              <span class="right"></span>
+              <button
+                class="compact"
+                id="copyAnswer"
+                title="Copy answer with sources"
+              >
+                <svg class="ic"><use href="#copyIcon" /></svg>Copy
+              </button>
+              <button
+                class="square"
+                id="download"
+                title="Download answer as text"
+                aria-label="Download answer as text"
+              >
+                <svg class="ic"><use href="#downloadIcon" /></svg>
+              </button>
+            </div>
+            <div id="answer" aria-live="polite"></div>
+            <div id="answerFoot" class="row">
+              <span id="summary"></span
+              ><button id="inspect" class="minor right">View matches ↓</button>
+            </div>
+          </section>
+          <details class="panel drawer" id="evidence">
+            <summary>
+              <svg class="ic"><use href="#file" /></svg>Source matches
+              <span id="found" class="count"></span>
+            </summary>
+            <div class="inside">
+              <div id="matches"></div>
+              <button id="more" class="compact">Show more</button>
+            </div>
           </details>
-          <div class="row">
-            <button id="copy" disabled>Copy prompt</button
-            ><small id="copied" role="status"></small>
-          </div>
-        </section>
+          <details class="panel drawer" id="preview">
+            <summary>
+              <svg class="ic"><use href="#settings" /></svg>Build a prompt
+              <span class="muted">Optional</span>
+            </summary>
+            <div class="inside">
+              <p>
+                Prepare cited context to paste into another tool. Review the
+                text before sharing it. RIFT sends nothing for you.
+              </p>
+              <div class="row">
+                <label
+                  >Byte limit
+                  <select id="limit">
+                    <option>256</option>
+                    <option>512</option>
+                    <option>1024</option>
+                    <option selected>2048</option>
+                    <option>4096</option>
+                    <option>8192</option>
+                  </select></label
+                >
+                <span id="usage" class="right"></span>
+              </div>
+              <progress
+                id="used"
+                max="2048"
+                value="0"
+                aria-label="Prompt size"
+              ></progress>
+              <pre id="prompt"></pre>
+              <button class="compact" id="copy">
+                <svg class="ic"><use href="#copyIcon" /></svg>Copy prompt
+              </button>
+            </div>
+          </details>
+        </div>
       </div>
       <footer>
-        <b>How it works</b>
-        <p>
-          RIFT ranks sentences with BM25 and character trigram similarity,
-          merges the rankings and fits up to eight unique passages into your
-          UTF-8 byte budget. Every match shares a search term with the question.
-          Review excerpts before using them.
-        </p>
-        <p>
-          This browser edition sends no notes or queries to a server. For PDF
-          indexing, persistent memory, graph traversal and the API,
-          <a
-            href="https://github.com/Xatreus/RIFT#run-locally"
-            rel="noreferrer"
-            target="_blank"
-            >run the full engine ↗</a
-          >.
-        </p>
+        RIFT extracts text from your files. It can miss context. Check the cited
+        lines before relying on an answer or running a command.
+        <a
+          href="https://github.com/Xatreus/RIFT#run-locally"
+          target="_blank"
+          rel="noreferrer noopener"
+          >Full engine ↗</a
+        >
       </footer>
     </main>
+    <div id="status" role="status"></div>
     <dialog id="editor">
-      <form id="edit">
+      <form id="edit" autocomplete="off">
         <div class="row">
-          <h2 id="heading">Add a note</h2>
-          <button type="button" class="link" id="cancel">Cancel</button>
+          <h2 id="heading">Paste text</h2>
+          <button type="button" class="minor right" id="cancel">Cancel</button>
         </div>
         <label
-          >Source name<input
-            required
+          >File name
+          <input
             id="name"
             maxlength="80"
-            placeholder="release-notes.md"
+            placeholder="notes.txt"
+            spellcheck="false"
         /></label>
         <label
-          >Text<textarea
+          >Text
+          <textarea
             required
             id="body"
-            rows="9"
+            rows="10"
             maxlength="256000"
-            placeholder="Paste notes or documentation"
+            spellcheck="false"
+            placeholder="Paste notes or documentation here"
           ></textarea>
         </label>
         <p role="alert" id="problem"></p>
         <button class="primary">Save note</button>
       </form>
+    </dialog>
+    <dialog id="reader">
+      <div class="row">
+        <h2 id="filename"></h2>
+        <button class="square right" id="exit" aria-label="Close source">
+          <svg class="ic"><use href="#close" /></svg>
+        </button>
+      </div>
+      <p id="location"></p>
+      <pre id="original" tabindex="0"></pre>
+      <button id="editSource" class="compact">Edit in this tab</button>
+    </dialog>
+    <dialog id="explain">
+      <div class="row">
+        <h2>What stays local?</h2>
+        <button
+          id="dismiss"
+          class="square right"
+          aria-label="Close privacy information"
+        >
+          <svg class="ic"><use href="#close" /></svg>
+        </button>
+      </div>
+      <p>
+        GitHub Pages serves this public app and logs visitor IP addresses.
+        Searches, file contents and answers are processed in this tab. RIFT
+        saves only your theme preference.
+      </p>
+      <p>
+        Reload to clear your work. Copying or downloading creates a separate
+        copy on your device. Browser extensions may have access to page content.
+        Keep passwords, API keys and highly sensitive documents out of this
+        workspace.
+      </p>
+      <p>
+        RIFT extracts passages and code as plain text. It never executes them or
+        looks up live information. For simple CSV files, it can also calculate
+        totals, averages, minimums and maximums from complete numeric columns.
+        Read the source before following instructions you find.
+      </p>
+      <a
+        href="https://github.com/Xatreus/RIFT/tree/main/apps/playground"
+        target="_blank"
+        rel="noreferrer noopener"
+        >Inspect the browser code ↗</a
+      >
     </dialog>
   </body>
 </html>

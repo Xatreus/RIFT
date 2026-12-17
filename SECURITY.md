@@ -6,6 +6,16 @@ Use a maintained release of RIFT behind a trusted TLS endpoint. The default loca
 
 Use GitHub private vulnerability reporting if enabled or contact the repository owner privately. Include the version, deployment mode, impact and a minimal reproduction with synthetic data. Do not include credentials, real user prompts, production database exports or sensitive logs in a public issue.
 
+## Browser edition
+
+The GitHub Pages workspace is a public, static site. [GitHub logs IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). The browser edition uses no backend, third-party scripts, analytics, account or model key. It reads files only when you select, drop or paste them. It renders file content as text and blocks scripted connections through its content security policy. It stores only a theme preference. Browser extensions, someone with access to an open tab, or compromised site code could still read data. Use a trusted local copy for sensitive work. Keep secrets out of notes.
+
+Reload to clear the workspace. Downloaded files, copied text, browser history and any data you share with other tools are outside the app's control. Source text and commands may be misleading or unsafe. Review highlighted lines and their context before using them.
+
+- Up to 12 UTF-8 files totaling 256 KB and 6,000 passages. Text, Markdown, CSV, JSON and logs are supported. PDFs require the self-hosted engine.
+- CSV summaries work on comma-delimited tables with unique headers, at most 128 columns and one record per line. Use complete decimal columns with no unit symbols, up to 15 integer digits and eight fractional digits. Missing or mixed values prevent calculation for that column. Means use up to four additional decimal places and indicate rounding. Minimums and maximums link to the first matching row. Results stay separate by file.
+- Source matches use lexical heuristics. Ranking can omit important passages or assign the wrong meaning to similar terms. Use the citations to check the original text.
+
 ## Boundaries
 
 - Namespace keys grant full data access within a namespace. Keep different tenants on separate keys. Give the MCP client only its assigned key. The service has no per-document permissions within a namespace.

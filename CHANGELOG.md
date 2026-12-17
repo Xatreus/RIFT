@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0
+
+- Redesigned the browser edition with a dark blue default, optional light mode and mobile layouts.
+- Added extractive summaries, linked line citations, command discovery and plain-text answer downloads. Nearby instructions and fenced code now stay together.
+- Added CSV totals, averages, minimums and maximums for complete numeric columns.
+- Added browser checks for local data handling, unsupported questions, source navigation, downloads, themes and CSV arithmetic. The self-hosted API contract is unchanged.
+
 ## 0.3.0
 
 - Added a standalone browser edition for searching local notes and exporting a cited prompt with a byte limit. No account or installation required.

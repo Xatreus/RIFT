@@ -1,4 +1,4 @@
-image: rift:0.3.0
+image: rift:0.4.0
 replicas: 2
 workers: 1
 secret: rift-runtime

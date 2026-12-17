@@ -1,8 +1,8 @@
 # RIFT build status
 
-## 0.3.0 · Production profile
+## 0.4.0 · Browser edition and self-hosted engine
 
-The CPU service and the single-host Docker production profile have been exercised locally. The [browser edition](https://xatreus.github.io/abdul-rahman-portfolio/rift/) runs a local retrieval and prompt assembly subset. The full service is self-hosted.
+The CPU service and the single-host Docker production profile have been exercised locally. The [browser edition](https://xatreus.github.io/abdul-rahman-portfolio/rift/) selects local excerpts, highlights the original lines, groups instructions with code and calculates CSV statistics. The full service is self-hosted.
 
 | Area | Implemented | Verification |
 | --- | --- | --- |
@@ -18,7 +18,7 @@ The CPU service and the single-host Docker production profile have been exercise
 
 ### Checks run
 
-- Playwright exercises the browser edition at 390 and 1360 pixels, including Unicode text, file imports, duplicate detection, budget enforcement and a check for requests during use. The self-hosted console test also imports and removes a Markdown document.
+- Playwright exercises the browser edition at 390 and 1360 pixels, including Unicode export, inert markup, CSV calculations, line citations, file imports, theme switching, budget enforcement, reload behavior and a check for requests during use. The self-hosted console test also imports and removes a Markdown document.
 - The list below includes checks from earlier releases for unchanged components. See [CI](https://github.com/Xatreus/RIFT/actions) for each revision.
 
 - Python 3.12.16 on Windows. Ruff formatting and lint, strict mypy on 21 source files, and 42 passing pytest cases. Starlette emitted a deprecation warning for its current HTTPX test client integration.

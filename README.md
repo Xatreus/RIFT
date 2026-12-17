@@ -7,7 +7,23 @@
 
 RIFT is a local retrieval and context engine for AI applications. Index your documents, ask a question and see the passages behind the answer. Every response from the inference API includes the assembled prompt, the evidence it used and the input budget. RIFT needs no hosted AI service or model API key.
 
-Try **What runs on Delta?** in the browser. RIFT finds two services in different notes. Reduce the budget to 256 bytes to see which passages still fit, or add your own text and copy the assembled prompt. The browser edition runs entirely in the tab and clears notes on reload. It uses BM25, trigram similarity and reciprocal rank fusion. It is a smaller implementation of retrieval and prompt assembly.
+## Ask your files
+
+Open a README, notes or a CSV in the [browser edition](https://xatreus.github.io/abdul-rahman-portfolio/rift/). RIFT starts with a short summary. Click a citation to read the original lines, then copy the answer or download it as plain text.
+
+| Try this | What you get |
+| --- | --- |
+| **How do I run it?** in the sample project | The instruction and its adjacent command block, even if the command omits the search term |
+| **Find commands** | Examples from your files, displayed as text. Review them before running anything |
+| **Action items** or **Dates** | Lines from your notes that contain task or date cues |
+| **Average sales** or **Highest temperature** | Per-file calculations on complete numeric CSV columns, with links to the rows |
+| **Build a prompt** | An optional byte-limited set of excerpts and citations to use in another tool |
+
+The browser edition uses whole terms, BM25, trigram similarity and reciprocal rank fusion to select passages. It quotes evidence and calculates CSV values locally. It cannot check live weather or answer questions outside the files. Always verify excerpts against their sources.
+
+**Privacy.** GitHub Pages serves the public app and [logs visitor IP addresses](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages#data-collection). Files and queries stay in the tab. Only the theme preference is saved. Reloading clears your work. For offline use, download the source ZIP, extract it and open **apps/playground/index.html**. See [data handling and limits](SECURITY.md#browser-edition).
+
+## Full engine
 
 The full Python engine adds versioned storage, local inference, graph traversal, memory and developer interfaces. The default CPU setup works offline after installation with SQLite and a signed feature hash. The optional neural profile downloads public encoder weights once and performs scoring locally.
 
