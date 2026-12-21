@@ -13,7 +13,7 @@ from sqlalchemy import text
 from sqlalchemy.ext.asyncio import AsyncConnection
 from starlette.exceptions import HTTPException
 
-from . import inference, memory, worker
+from . import conversations, inference, memory, worker
 from .config import Settings
 from .context import assemble
 from .contracts import (
@@ -25,6 +25,7 @@ from .contracts import (
     Document,
     Fact,
     Fault,
+    ForgetConversation,
     Graph,
     GraphQuery,
     Indexed,
@@ -233,6 +234,10 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     @router.post("/infer")
     async def infer(ns: Space, body: Run) -> Answer:
         return await inference.run(app.state.db, ns, body, enc, app.state.cache)
+
+    @router.post("/conversations/forget", status_code=204)
+    async def forget_conversation(ns: Space, body: ForgetConversation) -> None:
+        await conversations.forget(app.state.db, ns, body.conversation_id)
 
     @router.post("/memory")
     async def remember(ns: Space, body: Fact) -> Memory:

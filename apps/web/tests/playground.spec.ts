@@ -190,3 +190,17 @@ test("paste, edit, duplicate checks, citations and Unicode export", async ({
   await expect(page.locator("#total")).toHaveText("0");
   await expect(page.locator("#answer")).not.toContainText("Europa");
 });
+
+test("follow-ups use local context until reset", async ({ page }) => {
+  await page.goto(url);
+  await page
+    .locator("#files")
+    .setInputFiles(file("project.md", "Meridian owns Atlas."));
+  await ask(page, "Who owns Atlas?");
+  await ask(page, "Who owns it?");
+  await expect(page.locator("#answer")).toContainText("Meridian");
+  await expect(page.locator("#prompt")).toContainText("[history]");
+  await page.locator("#newChat").click();
+  await ask(page, "Who owns Atlas?");
+  await expect(page.locator("#prompt")).not.toContainText("[history]");
+});

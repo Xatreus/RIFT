@@ -73,7 +73,10 @@ def main() -> None:
         if name == "search":
             p.add_argument("--mode", default="hybrid")
         if name == "infer":
+            p.add_argument("--remember", action="store_true")
+            p.add_argument("--conversation-id")
             p.add_argument("--route", choices=("auto", "extractive", "fusion"), default="auto")
+    sub.add_parser("forget-conversation").add_argument("conversation_id")
     args = parser.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(message)s")
     if args.command == "worker-health":
@@ -110,5 +113,15 @@ def main() -> None:
                 case "graph":
                     result = c.graph(GraphQuery(query=args.query, mode="traverse"))
                 case "infer":
-                    result = c.infer(Run(query=args.query, route=args.route))
+                    result = c.infer(
+                        Run(
+                            query=args.query,
+                            route=args.route,
+                            remember=args.remember,
+                            conversation_id=args.conversation_id,
+                        )
+                    )
+                case "forget-conversation":
+                    c.forget_conversation(args.conversation_id)
+                    return
             print(result.model_dump_json(indent=2))

@@ -14,6 +14,7 @@ from sqlalchemy import select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from .contracts import Document, Fault, Indexed
+from .conversations import invalidate
 from .db import bump, lock_space, uid
 from .graph import extract
 from .schema_v1 import chunks, docs, edges, jobs, postings
@@ -147,6 +148,8 @@ async def remove_source(engine: AsyncEngine, ns: str, document_id: str) -> None:
         # Foreign keys cascade from chunks to postings and graph edges.
         await c.execute(chunks.delete().where(chunks.c.ns == ns, chunks.c.doc.in_(versions)))
         await c.execute(docs.delete().where(target))
+        # Saved answers can quote removed content. Purge derivative history.
+        await invalidate(c, ns, "source:" + source)
         await bump(c, ns)
 
 

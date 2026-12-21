@@ -121,3 +121,17 @@ Read [Architecture](docs/architecture.md), [Measured retrieval results](benchmar
 ## License
 
 [Apache License 2.0](LICENSE). External models and datasets retain their own terms and are downloaded separately.
+
+## Follow-up questions
+
+Run `rift migrate` before serving the updated API. Migration 0002 adds a separate conversations table. The Context tab offers **Save up to four exchanges**. The standalone file playground instead keeps follow-ups in the tab and resets them when the files change.
+
+```sh
+rift infer "Who owns Atlas?" --remember --route extractive
+rift infer "What does it run on?" --conversation-id ID_FROM_FIRST_RESPONSE --route fusion
+rift forget-conversation ID_FROM_FIRST_RESPONSE
+```
+
+For `POST /v1/{ns}/infer` or the SDK, set `remember` to true to start and pass the returned `conversation_id` on follow-ups. Without either field, requests stay independent. Keep the same namespace, filters, system prompt, graph and fact-memory settings. A changed model route or window reuses the conversation and gets a new cache scope. The latest question remains intact. Earlier turns help locate evidence and compete for the history budget. They cannot supply citations. Only supported answers advance the conversation.
+
+The API stores up to four question and answer excerpts (600 and 900 characters per turn) in the configured database. Each namespace has up to `RIFT_MEMORY_QUOTA` conversations, separate from its fact quota. Conversations expire after `RIFT_WORKING_TTL` seconds (default 3600) or sooner if a recalled fact expires. Expired records are excluded from reads and cleaned on the next conversation write in that namespace. Removing a referenced source or fact invalidates dependent chats. Use **New chat**, `Client.forget_conversation(id)` or POST the ID as `conversation_id` to `/v1/{ns}/conversations/forget` to remove a chat immediately. A missing or expired chat returns 404 and conflicting writes return 409. Keep IDs private and apply your database backup retention policy.

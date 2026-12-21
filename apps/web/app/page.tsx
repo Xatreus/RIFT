@@ -51,6 +51,7 @@ type SearchResult = {
   reranker: string | null;
 };
 type Answer = {
+  conversation_id: string | null;
   answer: string;
   strategy: string;
   cached: boolean;
@@ -129,6 +130,8 @@ export default function Home() {
   const [relation, setRelation] = useState("");
   const [result, setResult] = useState<SearchResult>();
   const [answer, setAnswer] = useState<Answer>();
+  const [remember, setRemember] = useState(false);
+  const [chat, setChat] = useState<string | null>(null);
   const [facts, setFacts] = useState<Fact[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -183,6 +186,8 @@ export default function Home() {
   }
   useEffect(() => {
     setDocs([]);
+    setChat(null);
+    setRemember(false);
     setGraph(undefined);
     setFacts([]);
     setAnswer(undefined);
@@ -250,6 +255,7 @@ export default function Home() {
     void execute(async (valid) => {
       await request("documents/" + doc.id, undefined, "DELETE");
       if (valid()) {
+        setChat(null);
         setAnswer(undefined);
         setResult(undefined);
         await load(valid);
@@ -273,10 +279,15 @@ export default function Home() {
       } else if (tab === 2) {
         const data = await request<Answer>("infer", {
           query,
+          remember,
+          conversation_id: remember ? chat : null,
           route: strategy,
           window: Number(budget),
         });
-        if (valid()) setAnswer(data);
+        if (valid()) {
+          setAnswer(data);
+          setChat(data.conversation_id);
+        }
       } else if (tab === 3) {
         const data = await request<Fact[]>("memory/search", { query, k: 50 });
         if (valid()) setFacts(data);
@@ -474,6 +485,41 @@ export default function Home() {
               <ArrowRight size={16} />
             </Button>
           </form>
+        )}
+        {tab === 2 && (
+          <div className="flex items-center gap-4 flex-wrap mt-3 text-sm">
+            <label className="flex items-center gap-2">
+              <input
+                type="checkbox"
+                checked={remember}
+                disabled={busy}
+                onChange={(e) => {
+                  setRemember(e.target.checked);
+                  setAnswer(undefined);
+                }}
+              />
+              Save up to four exchanges in this namespace for follow-ups
+            </label>
+            {chat && (
+              <button
+                className="underline"
+                disabled={busy}
+                onClick={() => {
+                  const id = chat;
+                  setChat(null);
+                  setQuery("");
+                  setAnswer(undefined);
+                  void execute(async () => {
+                    await request("conversations/forget", {
+                      conversation_id: id,
+                    });
+                  });
+                }}
+              >
+                New chat
+              </button>
+            )}
+          </div>
         )}
         {tab === 0 &&
           (!g ? (
