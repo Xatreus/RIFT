@@ -15,6 +15,7 @@ from .contracts import (
     Contract,
     Document,
     Fact,
+    ForgetConversation,
     Graph,
     GraphQuery,
     Indexed,
@@ -94,6 +95,9 @@ class Client:
 
     def infer(self, request: Run) -> Answer:
         return Answer.model_validate(self._request("infer", request))
+
+    def forget_conversation(self, key: str) -> None:
+        self._request("conversations/forget", ForgetConversation(conversation_id=key))
 
     def remember(self, fact: Fact) -> Memory:
         return Memory.model_validate(self._request("memory", fact))

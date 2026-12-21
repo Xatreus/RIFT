@@ -7,6 +7,7 @@ from sqlalchemy import delete, or_, select, update
 from sqlalchemy.ext.asyncio import AsyncConnection, AsyncEngine
 
 from .contracts import Consolidate, Fact, Fault, Memory, Recall
+from .conversations import invalidate
 from .db import bump, lock_space, snapshot, uid
 from .schema_v1 import mem
 from .vectors import Encoder, dot
@@ -102,6 +103,8 @@ async def forget(engine: AsyncEngine, ns: str, key: str, version: int) -> None:
         if current.version != version:
             raise Fault(409, "Memory has changed")
         await c.execute(delete(mem).where(mem.c.id == key, mem.c.ns == ns))
+        # Saved answers can quote removed content. Purge derivative history.
+        await invalidate(c, ns, "fact:" + key)
         await bump(c, ns)
 
 

@@ -24,6 +24,7 @@ test("trace, retrieve and assemble", async ({ page }) => {
   await page.getByRole("button", { name: "Search", exact: true }).click();
   await expect(page.getByText(/gateway.md/).first()).toBeVisible();
   await page.getByText("Context", { exact: true }).click();
+  await page.getByLabel(/Save up to four/).check();
   await page.getByLabel("Query").fill("Who owns Atlas?");
   await page.getByText("Run inference").click();
   await expect(page.getByText("Assembled prompt")).toBeVisible();
@@ -31,8 +32,12 @@ test("trace, retrieve and assemble", async ({ page }) => {
     "Meridian owns Atlas. [gateway.md@1#0]",
   );
   await page.getByLabel("Local strategy").selectOption("fusion");
+  await page.getByLabel("Query").fill("Who owns it?");
   await page.getByText("Run inference").click();
   await expect(page.getByText(/fusion ·/)).toBeVisible();
+  await expect(page.locator("pre").last()).toContainText("Who owns Atlas?");
+  await page.getByRole("button", { name: "New chat" }).click();
+  await expect(page.getByLabel("Query")).toHaveValue("");
   await page.getByText("Sources", { exact: true }).click();
   await page.getByRole("button", { name: "Add document", exact: true }).click();
   await page.locator("input[type=file]").setInputFiles({

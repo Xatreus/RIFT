@@ -68,7 +68,7 @@ async def lifespan_db(cfg: Settings) -> AsyncIterator[AsyncEngine]:
     engine = database(cfg)
     try:
         async with engine.connect() as conn:
-            if await conn.scalar(text("SELECT version_num FROM alembic_version")) != "0001":
+            if await conn.scalar(text("SELECT version_num FROM alembic_version")) != "0002":
                 raise RuntimeError("Run rift migrate before starting")
         yield engine
     finally:

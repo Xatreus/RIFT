@@ -72,6 +72,7 @@ const sample = [
   },
 ];
 let docs = [],
+  turns = [],
   collection,
   editing = -1,
   demo = false,
@@ -129,6 +130,8 @@ function setDocs(next, example = false, initialQuery = "") {
   demo = example;
   docs = next;
   collection = indexed;
+  turns = [];
+  $("newChat").hidden = true;
   $("error").textContent = "";
   $("sources").replaceChildren();
   $("suggestions").replaceChildren();
@@ -400,7 +403,7 @@ function pageMatches() {
 function promptPreview() {
   if (!last) return;
   const limit = Number($("limit").value);
-  const data = Rift.pack(last.result, last.question, limit);
+  const data = Rift.pack(last.result, last.question, limit, last.history);
   $("prompt").textContent = data.included.length
     ? data.prompt
     : "No complete passage fits. Increase the byte limit or shorten your question.";
@@ -427,8 +430,15 @@ function run(mode = "ask") {
     );
     return;
   }
-  const result = Rift.rank(collection, q, mode);
-  last = { result, question: q };
+  const history = mode === "ask" ? turns : [];
+  const follow = /\b(it|its|them|their|that|these|those|same)\b|^(and |what about |how about |tell me more)/i.test(q);
+  const hint = follow ? history.at(-1)?.question : "";
+  const result = Rift.rank(collection, q, mode, hint);
+  last = { result, question: q, history };
+  if (mode === "ask" && result.answer.length) {
+    turns = [...turns.slice(-3), { question: q, answer: result.answer[0].text.slice(0, 480) }];
+    $("newChat").hidden = false;
+  }
   const { candidates, answer, overview, commands, live, relatedOnly } = result;
   $("resultTitle").textContent = result.computed
     ? "Calculation"
@@ -485,6 +495,13 @@ function ask(text) {
   $("query").value = text;
   run();
 }
+$("newChat").onclick = () => {
+  turns = [];
+  $("newChat").hidden = true;
+  $("query").value = "";
+  clearResults("Ask a question about your files.");
+  $("query").focus();
+};
 $("overview").onclick = () => run("overview");
 $("commands").onclick = () => run("commands");
 $("more").onclick = pageMatches;

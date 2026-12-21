@@ -244,7 +244,16 @@ class Context(Contract):
     tokenizer: str
 
 
+ConversationId = Annotated[str, Field(pattern=r"^[a-f0-9]{32}$")]
+
+
+class ForgetConversation(Contract):
+    conversation_id: ConversationId
+
+
 class Run(Assemble):
+    remember: bool = False
+    conversation_id: ConversationId | None = None
     k: int = Field(5, ge=1, le=40)
     filters: Tags = Field(default_factory=dict, max_length=32)
     memory: bool = True
@@ -253,6 +262,7 @@ class Run(Assemble):
 
 
 class Answer(Contract):
+    conversation_id: ConversationId | None = None
     answer: str
     strategy: Literal["extractive", "fusion"]
     model: str

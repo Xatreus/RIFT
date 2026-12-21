@@ -8,6 +8,7 @@ from typing import Any, Literal
 
 from sqlalchemy.ext.asyncio import AsyncEngine
 
+from . import conversations
 from .config import Settings
 from .context import assemble, counter
 from .contracts import Answer, Context, GraphQuery, Piece, Recall, Run, Search
@@ -117,10 +118,14 @@ async def run(engine: AsyncEngine, ns: str, q: Run, enc: Encoder, cache: Cache) 
     cfg = enc.cfg
     async with snapshot(engine) as c:
         rev = await revision(c, ns)
+        chat = await conversations.read(c, ns, q)
+        expiry = chat.expires
+        query = chat.query(q.query)
         results = await search(
-            c, ns, Search(query=q.query, mode="adaptive", filters=q.filters, k=q.k), enc
+            c, ns, Search(query=query, mode="adaptive", filters=q.filters, k=q.k), enc
         )
-        items = q.items.copy()
+        references = {"source:" + h.source for h in results.hits}
+        items = [*q.items, *chat.pieces()]
         for h in results.hits:
             items.append(
                 Piece(
@@ -132,9 +137,10 @@ async def run(engine: AsyncEngine, ns: str, q: Run, enc: Encoder, cache: Cache) 
             )
         if q.graph:
             g = await graph(
-                c, ns, GraphQuery(mode="traverse", query=q.query, filters=q.filters, limit=24)
+                c, ns, GraphQuery(mode="traverse", query=query, filters=q.filters, limit=24)
             )
             for edge in g.edges[:10]:
+                references.add("source:" + edge.source)
                 items.append(
                     Piece(
                         category="graph",
@@ -143,7 +149,10 @@ async def run(engine: AsyncEngine, ns: str, q: Run, enc: Encoder, cache: Cache) 
                     )
                 )
         if q.memory:
-            for m in await recall(c, ns, Recall(query=q.query, k=8), enc):
+            for m in await recall(c, ns, Recall(query=query, k=8), enc):
+                references.add("fact:" + m.id)
+                if m.expires is not None:
+                    expiry = min(expiry, m.expires) if expiry is not None else m.expires
                 items.append(
                     Piece(
                         category=m.tier,
@@ -162,6 +171,9 @@ async def run(engine: AsyncEngine, ns: str, q: Run, enc: Encoder, cache: Cache) 
     basis = [
         ns,
         rev,
+        q.conversation_id,
+        chat.version,
+        query if chat.turns else None,
         strategy,
         model,
         cfg.version,
@@ -177,9 +189,17 @@ async def run(engine: AsyncEngine, ns: str, q: Run, enc: Encoder, cache: Cache) 
     answer = await cache.get(key, scope, vec)
     cached = answer is not None
     if answer is None:
-        answer = await asyncio.to_thread(extractive, q, ctx, fusion)
+        answer = await asyncio.to_thread(
+            extractive, q.model_copy(update={"query": query}), ctx, fusion
+        )
         await cache.put(key, scope, vec, answer)
+    conversation_id = q.conversation_id
+    if (conversation_id or q.remember) and answer not in {"Insufficient evidence.", "N/A", "?", ""}:
+        conversation_id = await conversations.append(
+            engine, ns, rev, cfg, q, chat, answer, expiry, references
+        )
     return Answer(
+        conversation_id=conversation_id,
         answer=answer,
         strategy=strategy,
         model=model,
